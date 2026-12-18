@@ -11,7 +11,11 @@ function wrapUntrustedChunk(chunk) {
     chunk.startLine && chunk.endLine
       ? `${chunk.sourceLabel || 'file'}:${chunk.startLine}-${chunk.endLine}`
       : chunk.sourceLabel || 'file';
-  return `<untrusted_context source="${sanitizeSourceAttr(loc)}">\n${escapeUntrustedBody(chunk.text || '')}\n</untrusted_context>`;
+  const dateAttr =
+    Number.isFinite(chunk.mtimeMs) && chunk.mtimeMs > 0
+      ? ` updated="${new Date(chunk.mtimeMs).toISOString().slice(0, 10)}"`
+      : '';
+  return `<untrusted_context source="${sanitizeSourceAttr(loc)}"${dateAttr}>\n${escapeUntrustedBody(chunk.text || '')}\n</untrusted_context>`;
 }
 
 function collectPriorRoundFocus(workspace) {

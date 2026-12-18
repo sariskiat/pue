@@ -3,7 +3,7 @@
 const { createFileStore } = require('./settings-store-core');
 const { normalizeBaseUrl } = require('./openai-compatible');
 
-const MAX_AI_RULES_CHARS = 2000;
+const MAX_AI_RULES_CHARS = 24000;
 const MIN_OPACITY = 0.2;
 const MAX_OPACITY = 1;
 

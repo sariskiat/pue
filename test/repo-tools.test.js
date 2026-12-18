@@ -76,3 +76,54 @@ test('createScopedToolbox enforces caps, skips excluded/binary files, and wraps 
     fs.rmSync(outer, { recursive: true, force: true });
   }
 });
+
+test('createScopedToolbox deduplicates repeated equivalent tool calls in the same run (REA-004)', async () => {
+  const outer = fs.mkdtempSync(path.join(os.tmpdir(), 'pue-tools-dedup-'));
+  const repoA = path.join(outer, 'alpha');
+  fs.mkdirSync(path.join(repoA, 'src'), { recursive: true });
+  fs.writeFileSync(path.join(repoA, 'src', 'metrics.py'), 'def costly_item_rate():\n    return 0.043\n', 'utf8');
+
+  try {
+    const toolbox = createScopedToolbox([{ name: 'alpha', path: repoA }]);
+    const first = await toolbox.executeTool('grep_files', { query: 'costly_item_rate' });
+    assert.equal(first.deduplicated, undefined);
+    assert.match(first.content, /metrics\.py:1:/);
+
+    const repeat = await toolbox.executeTool('grep_files', { query: '  COSTLY_ITEM_RATE  ' });
+    assert.equal(repeat.deduplicated, true);
+    assert.match(repeat.content, /<untrusted_context source="tool_dedup">/);
+    assert.match(repeat.content, /already executed/i);
+
+    // Different arguments execute normally
+    const readRes = await toolbox.executeTool('read_file', { rootName: 'alpha', relPath: 'src/metrics.py', startLine: 1, endLine: 10 });
+    assert.equal(readRes.deduplicated, undefined);
+    assert.match(readRes.content, /0\.043/);
+
+    // ACT-019: Boolean must not be coerced into a number
+    const badBool = await toolbox.executeTool('read_file', { rootName: 'alpha', relPath: 'src/metrics.py', startLine: true });
+    assert.equal(badBool.isError, true);
+    assert.match(badBool.content, /number/i);
+  } finally {
+    fs.rmSync(outer, { recursive: true, force: true });
+  }
+});
+
+test('grep_files skips runs/ artifact dirs and prioritizes src/ so deep repos never starve real source code', async () => {
+  const outer = fs.mkdtempSync(path.join(os.tmpdir(), 'pue-tools-runs-'));
+  const repo = path.join(outer, 'search-assignment');
+  fs.mkdirSync(path.join(repo, 'runs', 'exp_001'), { recursive: true });
+  fs.mkdirSync(path.join(repo, 'src'), { recursive: true });
+  for (let i = 0; i < 650; i++) {
+    fs.writeFileSync(path.join(repo, 'runs', 'exp_001', `artifact_${String(i).padStart(4, '0')}.json`), '{"noise":1}\n', 'utf8');
+  }
+  fs.writeFileSync(path.join(repo, 'src', 'validity.py'), 'MEAT_TAGS = frozenset({"pork", "beef", "chicken", "seafood"})\n', 'utf8');
+
+  try {
+    const tb = createScopedToolbox([{ name: 'search-assignment', path: repo }]);
+    const hit = await tb.executeTool('grep_files', { query: 'MEAT_TAGS' });
+    assert.equal(hit.isError, false);
+    assert.match(hit.content, /src\/validity\.py:1:/);
+  } finally {
+    fs.rmSync(outer, { recursive: true, force: true });
+  }
+});

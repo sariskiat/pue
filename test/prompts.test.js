@@ -18,6 +18,29 @@ test('say mode produces a spoken answer not a question', () => {
   assert.match(text, /actual words|Write the|2.5 sentences/i);
 });
 
+test('given a slide on screen, when the user presses Cmd+Enter (say), then say gets the screenshot and slide captions', () => {
+  assert.equal(MODES.say.needsScreen, true);
+});
+
+test('given Hold: Them text sent with Enter (answerThis), then it still runs without a screenshot', () => {
+  assert.equal(MODES.answerThis.needsScreen, false);
+});
+
+test('given script mode, then it delivers a 10-minute opening walkthrough adaptive to You transcript turns without leaking prompt mechanics', () => {
+  assert.equal(MODES.script.needsScreen, false);
+  assert.match(MODES.script.buildSystem(null, ''), /10-minute spoken opening walkthrough/i);
+  assert.match(MODES.script.build({ transcript: [] }), /starting from 0:00/i);
+  assert.match(
+    MODES.script.build({
+      transcript: [
+        { channel: 'you', text: 'I started from customer harm and defined costly_item_rate first.' },
+        { channel: 'you', text: 'Then I tuned everything on val_tune before opening val_report once.' }
+      ]
+    }),
+    /Skip the sections already covered/i
+  );
+});
+
 test('leetcode mode ignores context block and returns coding prompt', () => {
   const system = MODES.leetcode.buildSystem('IGNORED_CONTEXT');
   assert.match(system, /competitive programmer|coding problem/i);
@@ -82,4 +105,14 @@ test('leetcode mode never applies AI rules (coding answers stay strict)', () => 
   assert.ok(!withRules.includes('USER RULES'), 'leetcode must not include USER RULES');
   assert.ok(!withRules.includes(RULES), 'leetcode must not leak user rules into the prompt');
   assert.match(withRules, /competitive programmer/);
+});
+test('given a context block and user rules, then the rules come after the context, closest to the answer', () => {
+  const sys = MODES.answerThis.buildSystem('CONTEXT-BLOCK-MARKER', 'RULES-MARKER');
+  assert.ok(sys.indexOf('CONTEXT-BLOCK-MARKER') < sys.indexOf('--- USER RULES ---'));
+  assert.ok(sys.indexOf('--- USER RULES ---') < sys.indexOf('RULES-MARKER'));
+});
+
+test('given say or assist mode with no transcript yet, then the user turn tells the model to check the current screenshot on screen', () => {
+  assert.match(MODES.say.build({ transcript: [], formattedTranscript: '' }), /screenshot on screen/i);
+  assert.match(MODES.assist.build({ transcript: [], formattedTranscript: '' }), /screenshot on screen/i);
 });

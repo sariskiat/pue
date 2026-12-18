@@ -140,3 +140,24 @@ test('clearRoundTranscript archives old JSONL non-destructively and buildRoundPr
     fs.rmSync(userData, { recursive: true, force: true });
   }
 });
+
+test('workspace-store persists optional per-workspace aiRules without leaking across workspaces', () => {
+  const userData = fs.mkdtempSync(path.join(os.tmpdir(), 'pue-ws-rules-'));
+  try {
+    const store = createWorkspaceStore(() => userData, { debounceMs: 0 });
+    const wsA = store.createWorkspace({ company: 'LMWN', role: 'AI Engineer', aiRules: 'Answer in Thai + English tech terms.' });
+    const wsB = store.createWorkspace({ company: 'OtherCo', role: 'Backend' });
+
+    assert.equal(wsA.aiRules, 'Answer in Thai + English tech terms.');
+    assert.equal(wsB.aiRules, '');
+    assert.equal(store.getWorkspaceSummary(wsA.id).aiRules, 'Answer in Thai + English tech terms.');
+
+    store.updateWorkspace(wsA.id, { aiRules: 'Updated LMWN prescreen rules.' });
+
+    const reloaded = createWorkspaceStore(() => userData, { debounceMs: 0 });
+    assert.equal(reloaded.getWorkspace(wsA.id).aiRules, 'Updated LMWN prescreen rules.');
+    assert.equal(reloaded.getWorkspace(wsB.id).aiRules, '');
+  } finally {
+    fs.rmSync(userData, { recursive: true, force: true });
+  }
+});

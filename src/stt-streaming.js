@@ -56,6 +56,7 @@ class OpenAIRealtimeSTT {
     this._reconnectTimer = null;
     this._pendingAudio = [];
     this._uncommittedBytes = 0;
+    this._pendingCommit = false;
     this._interimByItem = new Map();
     this._sessionReady = false;
     this._closedByUs = false; // disconnect() was called: ignore the socket's dying breaths, never reconnect
@@ -169,8 +170,9 @@ class OpenAIRealtimeSTT {
       case 'conversation.item.input_audio_transcription.completed': {
         const itemKey = event.item_id || 'default';
         this._interimByItem.delete(itemKey);
-        if (event.transcript && event.transcript.trim()) {
-          this.onTranscript(event.transcript.trim());
+        const cleaned = event.transcript ? event.transcript.trim() : '';
+        if (cleaned && !looksLikeHallucination(cleaned)) {
+          this.onTranscript(cleaned);
         }
         break;
       }
@@ -228,16 +230,20 @@ class OpenAIRealtimeSTT {
   }
 
   commit() {
-    if (!this.connected || !this._sessionReady) return false;
+    if (!this.connected || !this._sessionReady) {
+      if (this._pendingAudio.length > 0) this._pendingCommit = true;
+      return false;
+    }
     if (this._uncommittedBytes < MIN_COMMIT_BYTES_24K) return false;
     this._uncommittedBytes = 0;
+    this._pendingCommit = false;
     this._sendEvent({ type: 'input_audio_buffer.commit' });
     return true;
   }
 
   _resample16to24(pcm16kHz) {
     // Linear interpolation from 16000 Hz to 24000 Hz (ratio 2:3)
-    const srcSamples = pcm16kHz.length / 2;
+    const srcSamples = Math.floor(pcm16kHz.length / 2);
     const dstSamples = Math.floor(srcSamples * 24000 / 16000);
     const out = Buffer.alloc(dstSamples * 2);
     for (let i = 0; i < dstSamples; i++) {
@@ -263,6 +269,10 @@ class OpenAIRealtimeSTT {
         type: 'input_audio_buffer.append',
         audio: b64
       });
+    }
+    if (this._pendingCommit) {
+      this._pendingCommit = false;
+      this.commit();
     }
   }
 

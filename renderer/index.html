@@ -93,6 +93,10 @@
                 <span class="ic"></span><span class="hold-them-label">Hold: Them</span>
                 <span class="shortcut-hint" id="hold-them-shortcut-hint"></span>
               </button>
+              <button class="act" data-mode="script"
+                title="10-minute opening walkthrough script (adapts to what you already spoke)">
+                <span class="ic"></span><span>10m Script</span>
+              </button>
               <button class="act" data-mode="recap"><span class="ic"></span><span>Recap</span></button>
             </div>
 
@@ -103,6 +107,7 @@
               </div>
               <div id="composer-bottom">
                 <button id="smart-toggle" class="smart-pill"><span class="ic"></span><span>Smart</span></button>
+                <button id="auto-send-toggle" class="smart-pill" type="button" title="Automatically answer when Hold: Them finishes transcribing"><span>Auto-send</span></button>
                 <button id="history-btn" class="history-btn" title="Show everything said this session"><span class="ic"></span><span>Transcription history</span></button>
                 <button id="more-btn" class="more-btn" title="Settings"></button>
                 <div class="spacer"></div>
@@ -241,6 +246,8 @@
         <div class="s-field"><span>Role</span><input id="ws-role" type="text" placeholder="Senior AI Engineer" autocomplete="off" /></div>
         <label class="s-label" for="ws-notes">Role Notes <span class="s-hint">why this company, salary target, questions to ask</span></label>
         <textarea id="ws-notes" rows="4" spellcheck="false" placeholder="Why this company, target compensation, questions to ask..."></textarea>
+        <label class="s-label" for="ws-ai-rules">Workspace AI Rules <span class="s-hint">overrides global AI rules for this job only</span></label>
+        <textarea id="ws-ai-rules" rows="4" spellcheck="false" placeholder="Optional rules for this workspace only (leave empty to use Style tab global AI rules)..."></textarea>
         <div class="whisper-actions">
           <button id="ws-save-meta" class="s-action" type="button">Save Workspace Details</button>
         </div>
@@ -330,14 +337,14 @@
       <!-- Tab: Style -->
       <div class="s-body s-tab-pane hidden" data-pane="style">
         <label class="s-label">AI rules <span class="s-hint">how the AI should write its responses</span></label>
-        <textarea id="ai-rules" rows="10" spellcheck="false" maxlength="2000" placeholder="e.g.
+        <textarea id="ai-rules" rows="10" spellcheck="false" maxlength="12000" placeholder="e.g.
 - Never use em-dashes.
 - Reply in 2-3 short bullet points.
 - Use a casual, first-person tone.
 - Avoid jargon; explain technical terms.
 - Don&#39;t start with &quot;I&quot;.
 "></textarea>
-        <div class="s-counter"><span id="ai-rules-count">0</span> / 2000</div>
+        <div class="s-counter"><span id="ai-rules-count">0</span> / 12000</div>
         <div class="s-hint-block">
           These rules tell pue <strong>how</strong> to write, not <strong>what</strong> to say. Use one imperative sentence per line (e.g. <em>Never use em-dashes.</em>). They apply to every mode except coding-problem solves (LeetCode), which stays strict. Stored locally; never sent anywhere except the AI provider when pue answers a question.
         </div>

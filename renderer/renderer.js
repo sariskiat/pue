@@ -19,6 +19,8 @@
   $('#quit-btn').innerHTML = icon('x', { size: 14 });
   document.querySelector('.act[data-mode="assist"] .ic').innerHTML = icon('monitor', { size: 16 });
   document.querySelector('.act[data-mode="say"] .ic').innerHTML = icon('wand-sparkles', { size: 16 });
+  const scriptIc = document.querySelector('.act[data-mode="script"] .ic');
+  if (scriptIc) scriptIc.innerHTML = icon('message-square-text', { size: 16 });
   document.querySelector('.act[data-mode="recap"] .ic').innerHTML = icon('refresh-cw', { size: 16 });
   const holdThemIc = document.querySelector('#hold-them-btn .ic');
   if (holdThemIc) holdThemIc.innerHTML = icon('mic', { size: 14 });
@@ -241,7 +243,13 @@
 
   // ---- actions -----------------------------------------------------------
   function runMode(mode, text) {
-    if (busy) return;
+    if (busy) {
+      // Never drop a live question (answerThis / say / assist / ask): cancel the
+      // stale in-flight stream and immediately start answering the new request.
+      if (mode === 'recap') return;
+      if (typeof pue.llmCancel === 'function') pue.llmCancel();
+      setBusy(false);
+    }
     setBusy(true);
     pue.ask({ mode, text: text || '' });
   }
@@ -305,8 +313,51 @@
       void pue.interviewerHoldSet(false);
     }
   });
+  let holdActive = false;
+  let awaitingHoldFinal = false;
+  let pendingSendAfterHoldFinal = false;
+  let holdSettleTimer = null;
+  const HOLD_SETTLE_MS = 1500;
+  let autoSendOnHoldRelease = false;
+  try {
+    autoSendOnHoldRelease = window.localStorage && window.localStorage.getItem('pue.autoSendOnHoldRelease') === '1';
+  } catch (_) {}
+
+  const autoSendToggle = $('#auto-send-toggle');
+  if (autoSendToggle) {
+    autoSendToggle.classList.toggle('on', autoSendOnHoldRelease);
+    autoSendToggle.addEventListener('click', () => {
+      autoSendOnHoldRelease = !autoSendOnHoldRelease;
+      autoSendToggle.classList.toggle('on', autoSendOnHoldRelease);
+      try {
+        if (window.localStorage) window.localStorage.setItem('pue.autoSendOnHoldRelease', autoSendOnHoldRelease ? '1' : '0');
+      } catch (_) {}
+      showToast(autoSendOnHoldRelease ? 'Auto-send on Hold release: ON' : 'Auto-send on Hold release: OFF', 1800);
+    });
+  }
+
   pue.on('capture:interviewer-hold', ({ active }) => {
-    renderHoldThemState(Boolean(active));
+    const nextActive = Boolean(active);
+    renderHoldThemState(nextActive);
+    if (nextActive && !holdActive) {
+      holdActive = true;
+      awaitingHoldFinal = false;
+      pendingSendAfterHoldFinal = false;
+      clearTimeout(holdSettleTimer);
+      // Separate each Hold: Them press into a clean single question boundary.
+      if (input.value.trim()) hardClearSTTFill(false);
+    } else if (!nextActive && holdActive) {
+      holdActive = false;
+      awaitingHoldFinal = true;
+      if (autoSendOnHoldRelease) pendingSendAfterHoldFinal = true;
+      clearTimeout(holdSettleTimer);
+      holdSettleTimer = setTimeout(() => {
+        awaitingHoldFinal = false;
+        const shouldSend = pendingSendAfterHoldFinal;
+        pendingSendAfterHoldFinal = false;
+        if (shouldSend && input.value.trim()) send();
+      }, HOLD_SETTLE_MS);
+    }
   });
 
   const input = $('#input');
@@ -334,7 +385,7 @@
     
     // High confidence: ends with question mark or Thai question/request markers
     if (/\?$/.test(trimmed)) return true;
-    if (/ไหม|มั้ย|ยังไง|อย่างไร|ทำไม|อะไร|เล่าให้ฟัง|อธิบาย/.test(trimmed)) return true;
+    if (/ไหม|มั้ย|ยังไง|อย่างไร|ทำไม|อะไร|เหรอ|หรือเปล่า|แบบไหน|เท่าไหร่|แค่ไหน|ตรงไหน|กี่|ได้ไหม|ได้มั้ย|ใช่ไหม|ใช่มั้ย|เล่าให้ฟัง|อธิบาย/.test(trimmed)) return true;
     
     // High confidence: behavioral interview patterns (these are complete even without ?)
     const behavioralPatterns = [
@@ -543,6 +594,9 @@
     clearTimeout(softClearTimer);
     clearTimeout(questionFinalizeTimer);
     clearTimeout(sttFillTimer);
+    awaitingHoldFinal = false;
+    pendingSendAfterHoldFinal = false;
+    clearTimeout(holdSettleTimer);
     clearInputInterim(); // FIX #5: Clear interim when clearing input
     syncPlaceholder();
     updateSendButtonState(); // FIX #9
@@ -607,6 +661,11 @@
   $('#input-area').addEventListener('click', () => input.focus());
 
   function send() {
+    if (awaitingHoldFinal && (inputFromSTT || !input.value.trim())) {
+      pendingSendAfterHoldFinal = true;
+      showToast('Waiting for speech to finish…', 1500);
+      return;
+    }
     const text = input.value.trim();
     if (!text) { runMode('assist', ''); return; }
     const wasFromSTT = inputFromSTT;
@@ -1364,6 +1423,14 @@
     if (channel === 'them') {
       cancelSoftClear(); // Interviewer is speaking, cancel any pending clear
       autoFillInputFromSTT(text);
+      if (awaitingHoldFinal) {
+        awaitingHoldFinal = false;
+        clearTimeout(holdSettleTimer);
+        if (pendingSendAfterHoldFinal) {
+          pendingSendAfterHoldFinal = false;
+          if (input.value.trim()) send();
+        }
+      }
     } else {
       // User spoke — soft clear (don't immediately wipe, wait to see if they're really answering)
       softClearSTTFill();
@@ -1424,7 +1491,7 @@
     const counter = document.getElementById('ai-rules-count');
     if (!el || !counter) return;
     const n = el.value.length;
-    const cap = 2000;
+    const cap = 12000;
     counter.textContent = String(n);
     counter.classList.toggle('over', n >= cap);
     counter.parentElement.classList.toggle('s-counter-warn', n >= cap - 100);
@@ -2144,9 +2211,11 @@
     const companyEl = $('#ws-company');
     const roleEl = $('#ws-role');
     const notesEl = $('#ws-notes');
+    const aiRulesEl = $('#ws-ai-rules');
     if (companyEl) companyEl.value = active.company || '';
     if (roleEl) roleEl.value = active.role || '';
     if (notesEl) notesEl.value = active.notes || '';
+    if (aiRulesEl) aiRulesEl.value = active.aiRules || '';
 
     const files = active.files || [];
     if (!files.length) {
@@ -2721,7 +2790,8 @@
       const snap = await pue.workspaceUpdate(active.id, {
         company: ($('#ws-company') && $('#ws-company').value) || active.company,
         role: ($('#ws-role') && $('#ws-role').value) || active.role,
-        notes: ($('#ws-notes') && $('#ws-notes').value) || ''
+        notes: ($('#ws-notes') && $('#ws-notes').value) || '',
+        aiRules: ($('#ws-ai-rules') && $('#ws-ai-rules').value) || ''
       });
       applyWorkspaceSnapshot(snap);
       showToast('Workspace saved');

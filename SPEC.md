@@ -49,7 +49,7 @@ npm install
 npm test
 
 # Run a single test file
-node --test test/two-speed-context.test.js
+node --test test/context-triage.test.js
 
 # Run UI static wiring check
 node verify.js
@@ -95,7 +95,27 @@ npm run dist:mac:arm64
     llm.js                     Streaming LLM client + per-provider bounded tool-calling loop
     prompts.js                 Candidate prompts with claim-evidence grounding and abstention rules
     interview-context.js       Question category detection and untrusted-context formatting
+    resume-context.js          Re-export shim of interview-context.js, kept for old tests
+    context.js                 Rolling transcript window, system prompt and user turn builders
+    profile-context.js         Bounded user-owned background (resume, AI rules) for every provider
+    resume.js                  PDF and DOCX text extraction for Settings textareas (no OCR)
+    openai-compatible.js       Base URL checks and client options for OpenAI-compatible providers
+    own-key-check.js           Free startup check of an own provider key via "list models"
+    give-up.js                 Timer that rejects and aborts a request pue stops waiting for
+    meetings.js                Meeting history JSON store
+    notes.js                   Meeting notes prompt and parser (LLM call lives in main.js)
+    meeting-memory.js          Persists each transcript turn and wires meetings.js and notes.js
+    shortcuts.js               Configurable global shortcuts, defaults and conflict checks
     stt.js / stt-streaming.js  Audio transcription (local Whisper and cloud STT)
+    vad.js                     Adaptive energy-based voice activity detection
+    utterance-segmenter.js     Splits one PCM channel into bounded utterances in memory
+    wav.js                     PCM to WAV wrapper and loudness gate
+    local-whisper-transcriber.js  Runs two audio channels through one whisper session
+    whisper-server-session.js  Supervises one model-loaded whisper-server process
+    whisper-runtime.js         Finds a prepackaged or prepared runtime, never downloads code
+    whisper-runtime-manifest.js   Pinned whisper.cpp version and runtime targets
+    whisper-model-catalog.js   Official whisper.cpp models with pinned hashes and sizes
+    whisper-model-manager.js   Verified model downloads under userData
     slides.js / screen.js      Screenshot and slide-caption helpers
   test/
     *.test.js                  Node built-in test runner unit and integration suites

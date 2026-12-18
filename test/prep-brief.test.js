@@ -150,3 +150,23 @@ test('parsePrepBrief preserves bullet newlines in Role Summary and strips traili
   );
 });
 
+test('wrapUntrustedChunk stamps ISO observation date when mtimeMs is present (REA-001)', () => {
+  const { wrapUntrustedChunk } = require('../src/prep-brief');
+  const dated = wrapUntrustedChunk({
+    sourceLabel: 'search-assignment/config.yaml',
+    startLine: 1,
+    endLine: 10,
+    mtimeMs: Date.UTC(2026, 11, 5),
+    text: 'seed: 20261117'
+  });
+  assert.match(dated, /<untrusted_context source="search-assignment\/config\.yaml:1-10" updated="2026-12-05">/);
+
+  const undated = wrapUntrustedChunk({
+    sourceLabel: 'notes.md',
+    startLine: 1,
+    endLine: 2,
+    text: 'plain note'
+  });
+  assert.match(undated, /^<untrusted_context source="notes\.md:1-2">\n/);
+});
+

@@ -2,13 +2,30 @@ const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 
-const TEXT_DOC_EXTS = new Set(['.md', '.txt', '.json', '.yaml', '.yml', '.rst', '.csv']);
+const TEXT_DOC_EXTS = new Set(['.md', '.txt', '.json', '.yaml', '.yml', '.rst', '.csv', '.html', '.htm']);
+const THAI_SEGMENTER =
+  typeof Intl !== 'undefined' && typeof Intl.Segmenter === 'function'
+    ? new Intl.Segmenter('th', { granularity: 'word' })
+    : null;
+const THAI_STOPWORDS = new Set([
+  'ครับ', 'ค่ะ', 'คะ', 'นะ', 'นะครับ', 'นะคะ', 'ที่', 'ของ', 'ใน', 'และ', 'หรือ',
+  'ก็', 'มัน', 'จะ', 'ได้', 'เป็น', 'มี', 'ให้', 'มา', 'ไป', 'ว่า', 'คือ', 'อัน',
+  'นี้', 'นั้น', 'กับ', 'แต่', 'ถ้า', 'แล้ว', 'อยู่', 'เรา', 'คุณ', 'ผม', 'เค้า', 'เขา'
+]);
 const STOPWORDS = new Set([
+  'in', 'on', 'at', 'to', 'of', 'is', 'it', 'as', 'an', 'or', 'be', 'by', 'do',
+  'me', 'my', 'we', 'he', 'if', 'so', 'up', 'no', 'us', 'am',
   'the', 'and', 'for', 'with', 'that', 'this', 'from', 'your', 'you', 'are',
   'was', 'were', 'have', 'has', 'had', 'not', 'but', 'what', 'when', 'where',
   'who', 'why', 'how', 'can', 'will', 'into', 'about', 'they', 'them', 'their',
   'our', 'out', 'use', 'used', 'using', 'all', 'any', 'each', 'more', 'most',
-  'other', 'some', 'such', 'than', 'then', 'too', 'very', 'just', 'also'
+  'other', 'some', 'such', 'than', 'then', 'too', 'very', 'just', 'also',
+  'did', 'does', 'tell', 'think', 'want', 'know', 'make', 'could', 'would',
+  'should', 'really', 'like', 'bit', 'yourself', 'itself', 'handle', 'build',
+  'see', 'work', 'working', 'outside', 'one', 'two', 'three', 'years', 'year',
+  'kind', 'help', 'helps', 'best', 'start', 'question', 'questions', 'team',
+  'follow', 'prefer', 'good', 'well', 'much', 'many', 'people', 'thing', 'things',
+  'way', 'new', 'get', 'got', 'give', 'take', 'say', 'said', 'come', 'look', 'need'
 ]);
 
 const RRF_K = 60;
@@ -35,7 +52,8 @@ const EXCLUDED_DIRS = new Set([
   '.cache',
   '.idea',
   '.vscode',
-  'coverage'
+  'coverage',
+  'runs'
 ]);
 
 const EXCLUDED_FILES = new Set([
@@ -64,6 +82,7 @@ function isSensitiveFileName(fileName) {
 const EXCLUDED_REPO_EXTS = new Set([
   '.svg',
   '.csv',
+  '.jsonl',
   '.map',
   '.png',
   '.jpg',
@@ -102,8 +121,6 @@ const EXT_LANGUAGES = {
   '.swift': 'Swift',
   '.sql': 'SQL'
 };
-
-const idfCache = new WeakMap();
 
 // Decode UTF-8 and UTF-16 BOM buffers without leaving BOM markers in chunks.
 function decodeTextBuffer(buf) {
@@ -147,11 +164,116 @@ async function extractDocumentText(filePath) {
     }
     return { text, kind: 'docx' };
   }
+  if (ext === '.html' || ext === '.htm') {
+    const text = extractHtmlText(decodeTextBuffer(buf)).trim();
+    return { text, kind: 'html' };
+  }
   if (TEXT_DOC_EXTS.has(ext) || !isProbablyBinary(buf)) {
     const text = decodeTextBuffer(buf).trim();
     return { text, kind: ext.slice(1) || 'text' };
   }
   throw new Error(`Unsupported or binary file type: ${ext || '(none)'}`);
+}
+
+function decodeHtmlEntities(text) {
+  return String(text || '')
+    .replace(/&nbsp;/gi, ' ')
+    .replace(/&middot;/gi, '·')
+    .replace(/&amp;/gi, '&')
+    .replace(/&lt;/gi, '<')
+    .replace(/&gt;/gi, '>')
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;|&apos;/gi, "'")
+    .replace(/&#(\d+);/g, (_m, n) => String.fromCodePoint(Number(n)));
+}
+
+function collectJsonStrings(value, out) {
+  if (typeof value === 'string') {
+    const clean = value.replace(/\s+/g, ' ').trim();
+    if (clean.length >= 3) out.push(clean);
+    return;
+  }
+  if (Array.isArray(value)) {
+    for (const item of value) collectJsonStrings(item, out);
+    return;
+  }
+  if (value && typeof value === 'object') {
+    for (const val of Object.values(value)) collectJsonStrings(val, out);
+  }
+}
+
+// Safely scan balanced JSON objects/arrays assigned in <script> blocks without eval.
+function extractJsonFromScript(scriptBody) {
+  const out = [];
+  const src = String(scriptBody || '');
+  const assignRe = /(?:^|[;\n])\s*(?:const|let|var)\s+[A-Za-z_$][A-Za-z0-9_$]*\s*=\s*([\[{])/g;
+  let match;
+  while ((match = assignRe.exec(src)) !== null) {
+    const start = match.index + match[0].length - 1;
+    const openCh = match[1];
+    const closeCh = openCh === '[' ? ']' : '}';
+    let depth = 0;
+    let inStr = false;
+    let escaped = false;
+    let end = -1;
+    for (let i = start; i < src.length; i++) {
+      const ch = src[i];
+      if (inStr) {
+        if (escaped) escaped = false;
+        else if (ch === '\\') escaped = true;
+        else if (ch === '"') inStr = false;
+        continue;
+      }
+      if (ch === '"') inStr = true;
+      else if (ch === openCh) depth++;
+      else if (ch === closeCh) {
+        depth--;
+        if (depth === 0) {
+          end = i;
+          break;
+        }
+      }
+    }
+    if (end > start) {
+      try {
+        const parsed = JSON.parse(src.slice(start, end + 1));
+        collectJsonStrings(parsed, out);
+      } catch (_) {
+        // Non-JSON JS literal; ignore rather than executing code.
+      }
+      assignRe.lastIndex = end + 1;
+    }
+  }
+  return out;
+}
+
+function extractHtmlText(rawHtml) {
+  const html = String(rawHtml || '');
+  const scriptTexts = [];
+  const withoutScripts = html.replace(/<script([^>]*)>([\s\S]*?)<\/script>/gi, (_m, attrs, body) => {
+    if (/application\/json/i.test(attrs || '')) {
+      try {
+        collectJsonStrings(JSON.parse(body), scriptTexts);
+      } catch (_) {}
+    } else {
+      scriptTexts.push(...extractJsonFromScript(body));
+    }
+    return '\n';
+  });
+  const visible = decodeHtmlEntities(
+    withoutScripts
+      .replace(/<!--[\s\S]*?-->/g, ' ')
+      .replace(/<style[^>]*>[\s\S]*?<\/style>/gi, '\n')
+      .replace(/<\/?(?:p|div|section|article|header|footer|aside|main|nav|h[1-6]|li|tr|br|hr|pre|blockquote|dt|dd)[^>]*>/gi, '\n')
+      .replace(/<[^>]+>/g, ' ')
+  )
+    .split('\n')
+    .map((line) => line.replace(/[ \t]+/g, ' ').trim())
+    .filter(Boolean)
+    .join('\n');
+
+  if (!scriptTexts.length) return visible;
+  return [visible, scriptTexts.join('\n')].filter(Boolean).join('\n\n');
 }
 
 function isProbablyBinary(buf) {
@@ -179,6 +301,18 @@ function tokenizeTerms(text, { dedupe = true } = {}) {
       .filter((p) => p.length >= 2 && !STOPWORDS.has(p));
     for (const part of parts) {
       if (part !== lower) out.push(part);
+    }
+  }
+  const thaiRuns = String(text).match(/[\u0E00-\u0E7F]{2,}/g) || [];
+  for (const run of thaiRuns) {
+    if (THAI_SEGMENTER) {
+      for (const seg of THAI_SEGMENTER.segment(run)) {
+        if (!seg.isWordLike) continue;
+        const w = seg.segment.trim();
+        if (w.length >= 2 && !THAI_STOPWORDS.has(w)) out.push(w);
+      }
+    } else if (!THAI_STOPWORDS.has(run)) {
+      out.push(run);
     }
   }
   return dedupe ? Array.from(new Set(out)) : out;
@@ -240,7 +374,7 @@ function chunkText(text, meta = {}) {
     if (body) {
       const startLine = startIdx + 1;
       const endLine = endIdx;
-      chunks.push({
+      const chunkRec = {
         id: makeChunkId(sourceId, relPath, startLine, endLine),
         sourceId,
         sourceLabel,
@@ -251,7 +385,9 @@ function chunkText(text, meta = {}) {
         endLine,
         text: body,
         terms: tokenizeTerms(`${chunkHeading} ${relPath} ${body}`, { dedupe: true })
-      });
+      };
+      if (Number.isFinite(meta.mtimeMs) && meta.mtimeMs > 0) chunkRec.mtimeMs = Math.trunc(meta.mtimeMs);
+      chunks.push(chunkRec);
     }
 
     if (endIdx >= lines.length) break;
@@ -268,35 +404,14 @@ function chunkText(text, meta = {}) {
   return chunks;
 }
 
-function getCorpusStats(chunks) {
-  const cached = idfCache.get(chunks);
-  if (cached && cached.length === chunks.length) return cached;
-
-  const docFreq = new Map();
-  let totalTerms = 0;
-  for (const c of chunks) {
-    const terms = Array.isArray(c.terms) ? c.terms : [];
-    totalTerms += terms.length;
-    const seen = new Set(terms);
-    for (const t of seen) {
-      docFreq.set(t, (docFreq.get(t) || 0) + 1);
-    }
-  }
-  const stats = {
-    length: chunks.length,
-    avgLen: chunks.length > 0 ? Math.max(1, totalTerms / chunks.length) : 1,
-    docFreq
-  };
-  idfCache.set(chunks, stats);
-  return stats;
-}
-
 function extractExactIdentifiers(query) {
   const raw = String(query || '').match(/[A-Za-z0-9_./-]{3,}/g) || [];
   const symbols = new Set();
   for (const token of raw) {
-    const hasCodeShape = /[A-Z].*[a-z]|[a-z].*[A-Z]|[_./-]|\d/.test(token);
-    if (hasCodeShape || token.length >= 8) {
+    // Match real camelCase/PascalCase (internal uppercase), snake_case, kebab-case, paths, or
+    // alphanumeric identifiers with digits (e.g. qwen3-0.6b); ignore plain years/numbers or sentence caps.
+    const hasCodeShape = !/^\d+$/.test(token) && /[a-z][A-Z]|[_./-]|\d/.test(token);
+    if (hasCodeShape) {
       symbols.add(token.toLowerCase());
     }
   }
@@ -313,20 +428,55 @@ function scoreChunks(query, chunks, opts = {}) {
   const exactSymbols = extractExactIdentifiers(query);
   if (queryTerms.length === 0 && exactSymbols.length === 0) return [];
 
-  const { length: nDocs, avgLen, docFreq } = getCorpusStats(chunks);
+  const queryTermSet = new Set(queryTerms);
+  const nDocs = chunks.length;
+  const queryDf = new Map();
+  const candidates = [];
+  let totalTerms = 0;
+
+  // Single pass: count corpus avgLen and document frequencies only for query terms,
+  // avoiding allocating per-chunk Sets or lowercased strings for non-matching chunks.
+  for (let i = 0; i < nDocs; i++) {
+    const c = chunks[i];
+    const terms = Array.isArray(c.terms) ? c.terms : [];
+    totalTerms += terms.length;
+    let matched = null;
+    for (let j = 0; j < terms.length; j++) {
+      const t = terms[j];
+      if (!queryTermSet.has(t)) continue;
+      if (!matched) matched = new Set();
+      if (!matched.has(t)) {
+        matched.add(t);
+        queryDf.set(t, (queryDf.get(t) || 0) + 1);
+      }
+    }
+    if (matched) candidates.push({ idx: i, chunk: c, termLen: terms.length, matched });
+  }
+
+  const avgLen = nDocs > 0 ? Math.max(1, totalTerms / nDocs) : 1;
+  const minMatchedTerms =
+    opts.minMatchedTerms !== undefined ? opts.minMatchedTerms : (queryTerms.length >= 2 ? 2 : 1);
+  const minBm25 = Number.isFinite(opts.minBm25) ? opts.minBm25 : 0;
   const bm25Scores = new Map();
   const exactScores = new Map();
 
-  for (let i = 0; i < chunks.length; i++) {
-    const c = chunks[i];
-    const terms = Array.isArray(c.terms) ? c.terms : [];
-    const termSet = new Set(terms);
+  for (let k = 0; k < candidates.length; k++) {
+    const { idx, chunk: c, termLen, matched } = candidates[k];
     const haystackLower = `${c.sourceLabel || ''} ${c.relPath || ''} ${c.heading || ''}\n${c.text || ''}`.toLowerCase();
 
+    let exactHits = 0;
+    if (exactSymbols.length > 0) {
+      for (const sym of exactSymbols) {
+        if (haystackLower.includes(sym)) exactHits++;
+      }
+    }
+
+    // Suppress noisy 1-word hits on multi-word conversational queries unless an exact code symbol matched (MEM-087).
+    if (matched.size < minMatchedTerms && exactHits === 0) continue;
+
     let bm25 = 0;
-    for (const qt of queryTerms) {
-      if (!termSet.has(qt)) continue;
-      const df = docFreq.get(qt) || 0;
+    for (const qt of matched) {
+      const df = queryDf.get(qt) || 0;
       const idf = Math.log(1 + (nDocs - df + 0.5) / (df + 0.5));
       let tf = 0;
       let pos = haystackLower.indexOf(qt);
@@ -335,16 +485,12 @@ function scoreChunks(query, chunks, opts = {}) {
         pos = haystackLower.indexOf(qt, pos + qt.length);
       }
       if (tf === 0) tf = 1;
-      const denom = tf + BM25_K1 * (1 - BM25_B + BM25_B * (terms.length / avgLen));
+      const denom = tf + BM25_K1 * (1 - BM25_B + BM25_B * (termLen / avgLen));
       bm25 += idf * ((tf * (BM25_K1 + 1)) / denom);
     }
-    if (bm25 > 0) bm25Scores.set(i, bm25);
-
-    let exactHits = 0;
-    for (const sym of exactSymbols) {
-      if (haystackLower.includes(sym)) exactHits++;
-    }
-    if (exactHits > 0) exactScores.set(i, exactHits);
+    if (bm25 < minBm25 && exactHits === 0) continue;
+    if (bm25 > 0) bm25Scores.set(idx, bm25);
+    if (exactHits > 0) exactScores.set(idx, exactHits);
   }
 
   const bm25Order = Array.from(bm25Scores.entries()).sort((a, b) => b[1] - a[1]);
@@ -629,7 +775,8 @@ async function indexRepository(rootPath, prevRepoRecord = null, opts = {}) {
       sourceId: repoId,
       sourceLabel: `${repoName}/${item.relPath}`,
       sourceKind: 'repo',
-      relPath: item.relPath
+      relPath: item.relPath,
+      mtimeMs: item.mtimeMs
     });
     allChunks.push(...fileChunks);
   }

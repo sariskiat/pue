@@ -141,6 +141,7 @@ function createWorkspaceStore(resolveUserDataDir, opts = {}) {
       activeRoundId: raw.activeRoundId || null,
       files: Array.isArray(raw.files) ? raw.files : [],
       notes: typeof raw.notes === 'string' ? raw.notes : '',
+      aiRules: typeof raw.aiRules === 'string' ? raw.aiRules : '',
       admittedLessons: Array.isArray(raw.admittedLessons) ? raw.admittedLessons : [],
       prepBrief: raw.prepBrief ? { ...emptyPrepBrief(), ...raw.prepBrief } : emptyPrepBrief(),
       rounds: Array.isArray(raw.rounds) ? raw.rounds : []
@@ -161,7 +162,7 @@ function createWorkspaceStore(resolveUserDataDir, opts = {}) {
     };
   }
 
-  function createWorkspaceInternal({ company, role, notes = '' }) {
+  function createWorkspaceInternal({ company, role, notes = '', aiRules = '' }) {
     const ts = now();
     const id = `ws_${crypto.randomBytes(6).toString('hex')}`;
     const firstRound = makeRoundRecord('Round 1', ts);
@@ -174,6 +175,7 @@ function createWorkspaceStore(resolveUserDataDir, opts = {}) {
       activeRoundId: firstRound.id,
       files: [],
       notes: String(notes || ''),
+      aiRules: String(aiRules || ''),
       admittedLessons: [],
       prepBrief: emptyPrepBrief(),
       rounds: [firstRound]
@@ -222,6 +224,7 @@ function createWorkspaceStore(resolveUserDataDir, opts = {}) {
       updatedAt: ws.updatedAt,
       activeRoundId: ws.activeRoundId,
       notes: ws.notes,
+      aiRules: ws.aiRules || '',
       admittedLessons: ws.admittedLessons,
       prepBrief: ws.prepBrief,
       files: ws.files.map((f) => ({
@@ -254,6 +257,7 @@ function createWorkspaceStore(resolveUserDataDir, opts = {}) {
     if (typeof patch.company === 'string' && patch.company.trim()) ws.company = patch.company.trim();
     if (typeof patch.role === 'string' && patch.role.trim()) ws.role = patch.role.trim();
     if (typeof patch.notes === 'string') ws.notes = patch.notes;
+    if (typeof patch.aiRules === 'string') ws.aiRules = patch.aiRules;
     if (patch.prepBrief && typeof patch.prepBrief === 'object') {
       ws.prepBrief = { ...emptyPrepBrief(), ...ws.prepBrief, ...patch.prepBrief };
     }
@@ -330,7 +334,8 @@ function createWorkspaceStore(resolveUserDataDir, opts = {}) {
               sourceId: fileId,
               sourceLabel: label,
               sourceKind: role,
-              relPath: ''
+              relPath: '',
+              mtimeMs: Math.trunc(stat.mtimeMs)
             })
           : [];
         record = {

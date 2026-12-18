@@ -26,6 +26,21 @@ const SKIP_DIRS = new Set([
   '.vscode'
 ]);
 
+const WALK_SKIP_DIRS = new Set([...SKIP_DIRS, 'runs', 'coverage']);
+
+const WALK_SKIP_EXTS = new Set([
+  '.jsonl', '.csv', '.map', '.svg', '.png', '.jpg', '.jpeg', '.gif', '.webp',
+  '.ico', '.pdf', '.zip', '.tar', '.gz', '.wasm', '.exe', '.dll', '.so', '.dylib', '.bin'
+]);
+
+function walkPriority(name) {
+  const lower = String(name || '').toLowerCase();
+  if (lower === 'src' || lower === 'lib' || lower === 'app' || lower === 'adapters') return 0;
+  if (lower === 'config.yaml' || lower === 'readme.md' || lower === 'judge_prompt.txt' || lower === 'main.py') return 1;
+  if (lower === 'tests' || lower === 'test') return 2;
+  return 3;
+}
+
 const TOOL_DEFINITIONS = [
   {
     name: 'list_files',
@@ -182,9 +197,17 @@ function createScopedToolbox(allowedRoots) {
       } catch (_) {
         return;
       }
+      items.sort((a, b) => {
+        const pa = walkPriority(a.name);
+        const pb = walkPriority(b.name);
+        if (pa !== pb) return pa - pb;
+        return a.name.localeCompare(b.name);
+      });
       for (const d of items) {
         if (collected.length >= cap) break;
-        if (SKIP_DIRS.has(d.name.toLowerCase()) || isSensitiveFileName(d.name)) continue;
+        const lower = d.name.toLowerCase();
+        if (WALK_SKIP_DIRS.has(lower) || isSensitiveFileName(d.name)) continue;
+        if (!d.isDirectory() && WALK_SKIP_EXTS.has(path.extname(lower))) continue;
         const absChild = path.join(absDir, d.name);
         let realChild;
         try {
@@ -213,8 +236,18 @@ function createScopedToolbox(allowedRoots) {
     return collected;
   }
 
+  // ACT-019: enforce exact numeric types so Booleans (Number(true) === 1) are rejected.
+  function requireStrictInt(val, name, fallback) {
+    if (val === undefined || val === null || val === '') return fallback;
+    if (typeof val !== 'number' || !Number.isFinite(val)) {
+      throw new Error(`Argument "${name}" must be a finite number.`);
+    }
+    return Math.trunc(val);
+  }
+
   async function runListFiles(args = {}) {
-    const cap = Math.max(1, Math.min(MAX_LIST_ENTRIES, Number(args.maxEntries) || MAX_LIST_ENTRIES));
+    const rawCap = requireStrictInt(args.maxEntries, 'maxEntries', MAX_LIST_ENTRIES);
+    const cap = Math.max(1, Math.min(MAX_LIST_ENTRIES, rawCap));
     const rootEntry = findRoot(args.rootName);
     if (!rootEntry) {
       const rootSummary = roots.map((r) => `- ${r.name}`).join('\n');
@@ -237,7 +270,8 @@ function createScopedToolbox(allowedRoots) {
     const query = String(args.query || '').trim();
     if (!query) throw new Error('grep_files requires a non-empty query.');
     const needle = query.toLowerCase();
-    const maxMatches = Math.max(1, Math.min(MAX_GREP_MATCHES, Number(args.maxMatches) || MAX_GREP_MATCHES));
+    const rawMax = requireStrictInt(args.maxMatches, 'maxMatches', MAX_GREP_MATCHES);
+    const maxMatches = Math.max(1, Math.min(MAX_GREP_MATCHES, rawMax));
     const targetRoots = args.rootName ? [findRoot(args.rootName)] : roots;
 
     const matches = [];
@@ -309,8 +343,9 @@ function createScopedToolbox(allowedRoots) {
 
     const lines = decodeTextBuffer(buf).replace(/\r\n/g, '\n').split('\n');
     const totalLines = lines.length;
-    const startLine = Math.max(1, Number(args.startLine) || 1);
-    const requestedEnd = Number(args.endLine) ? Math.max(startLine, Number(args.endLine)) : startLine + MAX_READ_LINES - 1;
+    const startLine = Math.max(1, requireStrictInt(args.startLine, 'startLine', 1));
+    const parsedEnd = requireStrictInt(args.endLine, 'endLine', null);
+    const requestedEnd = parsedEnd !== null ? Math.max(startLine, parsedEnd) : startLine + MAX_READ_LINES - 1;
     const endLine = Math.min(totalLines, startLine + MAX_READ_LINES - 1, requestedEnd);
 
     let body = lines
@@ -336,16 +371,51 @@ function createScopedToolbox(allowedRoots) {
     };
   }
 
+  const seenCalls = new Map();
+
+  function normalizeCallKey(name, args = {}) {
+    const clean = {};
+    for (const key of Object.keys(args || {}).sort()) {
+      const val = args[key];
+      if (val === undefined || val === null || val === '') continue;
+      if (typeof val === 'string') {
+        const trimmed = val.trim();
+        clean[key] = name === 'grep_files' && key === 'query' ? trimmed.toLowerCase() : trimmed;
+      } else {
+        clean[key] = val;
+      }
+    }
+    return `${name}:${JSON.stringify(clean)}`;
+  }
+
   async function executeTool(name, args = {}) {
-    try {
-      if (name === 'list_files') return await runListFiles(args);
-      if (name === 'grep_files') return await runGrepFiles(args);
-      if (name === 'read_file') return await runReadFile(args);
+    const callKey = normalizeCallKey(name, args);
+    if (seenCalls.has(callKey)) {
+      const prevSummary = seenCalls.get(callKey);
       return {
-        content: wrapToolContent('tool_error', `Unknown tool: ${name}`),
-        summary: name,
-        isError: true
+        content: wrapToolContent(
+          'tool_dedup',
+          `This exact ${name} call was already executed earlier in this run (${prevSummary}). Do not repeat equivalent lookups; use the already-retrieved evidence or answer directly.`
+        ),
+        summary: `${name} (dedup)`,
+        deduplicated: true,
+        isError: false
       };
+    }
+    try {
+      let result;
+      if (name === 'list_files') result = await runListFiles(args);
+      else if (name === 'grep_files') result = await runGrepFiles(args);
+      else if (name === 'read_file') result = await runReadFile(args);
+      else {
+        return {
+          content: wrapToolContent('tool_error', `Unknown tool: ${name}`),
+          summary: name,
+          isError: true
+        };
+      }
+      if (result && !result.isError) seenCalls.set(callKey, result.summary || name);
+      return result;
     } catch (err) {
       return {
         content: wrapToolContent('tool_error', (err && err.message) || String(err)),

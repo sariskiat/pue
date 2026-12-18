@@ -578,7 +578,19 @@ async function streamAzure({ apiKey, model, system, turns, imageDataUrl, maxToke
   return settleAnswer(answer.finish(finish, { cutShort: !!(signal && signal.aborted) }), onToken, lengthCut);
 }
 
-async function streamAnthropic({ apiKey, model, system, turns, imageDataUrl, maxTokens, onToken, lengthCut, signal }) {
+// Anthropic counts thinking tokens inside max_tokens. A 1400 cap let a tool
+// round spend it all on thinking and write nothing (about 1 in 2 on cut-off
+// questions with claude-opus-5-5), so the thinking tier gets this on top.
+const ANTHROPIC_THINKING_HEADROOM = 2000;
+
+// Mark the static system prompt cacheable across turns (RUN-015) so Anthropic
+// reuses the workspace brief prefix instead of re-reading it on every question.
+function anthropicSystemPayload(system) {
+  if (!system) return undefined;
+  return [{ type: 'text', text: String(system), cache_control: { type: 'ephemeral' } }];
+}
+
+async function streamAnthropic({ apiKey, model, system, turns, imageDataUrl, maxTokens, thinking, onToken, onActivity, onUsage, lengthCut, signal }) {
   const Anthropic = require('@anthropic-ai/sdk');
   const client = new Anthropic({ apiKey });
   const messages = turns.map((t, i) => {
@@ -592,17 +604,34 @@ async function streamAnthropic({ apiKey, model, system, turns, imageDataUrl, max
     }
     return { role: t.role, content: t.text };
   });
-  const stream = await client.messages.create({ model, max_tokens: maxTokens, system, messages, stream: true }, requestOptions(signal));
+  const stream = await client.messages.create({ model, max_tokens: maxTokens + (thinking ? ANTHROPIC_THINKING_HEADROOM : 0), system: anthropicSystemPayload(system), messages, stream: true }, requestOptions(signal));
   // stop_reason comes in the message_delta event: end_turn, max_tokens,
   // refusal, ... The stream ends with message_stop: without it (and with no
   // stop_reason) it did not finish.
   const answer = answerText(onToken);
   let stop = '';
   let ended = false;
+  const usage = { inputTokens: 0, outputTokens: 0, cachedInputTokens: 0 };
   for await (const ev of stream) {
-    if (ev.type === 'content_block_delta' && ev.delta && ev.delta.type === 'text_delta') answer.add(ev.delta.text);
-    else if (ev.type === 'message_delta' && ev.delta && ev.delta.stop_reason) stop = ev.delta.stop_reason;
-    else if (ev.type === 'message_stop') ended = true;
+    if (ev.type === 'message_start' && ev.message && ev.message.usage) {
+      usage.inputTokens += ev.message.usage.input_tokens || 0;
+      usage.cachedInputTokens += ev.message.usage.cache_read_input_tokens || 0;
+    } else if (ev.type === 'content_block_delta' && ev.delta) {
+      if (ev.delta.type === 'text_delta') {
+        if (typeof onActivity === 'function') onActivity('text');
+        answer.add(ev.delta.text);
+      } else if (ev.delta.type === 'thinking_delta') {
+        if (typeof onActivity === 'function') onActivity('thinking');
+      }
+    } else if (ev.type === 'message_delta') {
+      if (ev.delta && ev.delta.stop_reason) stop = ev.delta.stop_reason;
+      if (ev.usage && ev.usage.output_tokens) usage.outputTokens += ev.usage.output_tokens;
+    } else if (ev.type === 'message_stop') {
+      ended = true;
+    }
+  }
+  if (typeof onUsage === 'function' && (usage.inputTokens || usage.outputTokens)) {
+    try { onUsage(usage); } catch (_) {}
   }
   return settleAnswer(answer.finish(stop, { cutShort: !ended || !!(signal && signal.aborted) }), onToken, lengthCut);
 }
@@ -626,7 +655,7 @@ function geminiGenerationConfig({ system, maxTokens, thinking }) {
   return config;
 }
 
-async function streamGemini({ apiKey, model, system, turns, imageDataUrl, maxTokens, thinking, onToken, lengthCut, signal }) {
+async function streamGemini({ apiKey, model, system, turns, imageDataUrl, maxTokens, thinking, onToken, onActivity, onUsage, lengthCut, signal }) {
   const { GoogleGenAI } = require('@google/genai');
   const ai = new GoogleGenAI({ apiKey });
   const contents = turns.map((t, i) => {
@@ -655,12 +684,40 @@ async function streamGemini({ apiKey, model, system, turns, imageDataUrl, maxTok
   // promptFeedback.blockReason: the safety filter stopped it.
   const answer = answerText(onToken);
   let stop = '';
+  let lastUsage = null;
   for await (const chunk of stream) {
-    const t = chunk && chunk.text;
-    if (t) answer.add(t);
     const candidate = chunk && Array.isArray(chunk.candidates) ? chunk.candidates[0] : null;
+    const parts = (candidate && candidate.content && candidate.content.parts) || [];
+    let sawPartText = false;
+    for (const p of parts) {
+      if (!p) continue;
+      if (p.thought) {
+        if (typeof onActivity === 'function') onActivity('thinking');
+      } else if (typeof p.text === 'string' && p.text) {
+        sawPartText = true;
+        if (typeof onActivity === 'function') onActivity('text');
+        answer.add(p.text);
+      }
+    }
+    if (!sawPartText && parts.length === 0) {
+      const t = chunk && chunk.text;
+      if (t) {
+        if (typeof onActivity === 'function') onActivity('text');
+        answer.add(t);
+      }
+    }
+    if (chunk && chunk.usageMetadata) lastUsage = chunk.usageMetadata;
     if (candidate && candidate.finishReason) stop = candidate.finishReason;
     else if (!stop && chunk && chunk.promptFeedback && chunk.promptFeedback.blockReason) stop = 'SAFETY';
+  }
+  if (typeof onUsage === 'function' && lastUsage) {
+    try {
+      onUsage({
+        inputTokens: lastUsage.promptTokenCount || 0,
+        outputTokens: lastUsage.candidatesTokenCount || 0,
+        cachedInputTokens: lastUsage.cachedContentTokenCount || 0
+      });
+    } catch (_) {}
   }
   return settleAnswer(answer.finish(stop, { cutShort: !!(signal && signal.aborted) }), onToken, lengthCut);
 }
@@ -743,7 +800,13 @@ function shouldFallbackFromTools(error) {
 
 const LEVEL1_CLEAR_THRESHOLD = 1500;
 function formatToolResultForRound(record, currentRound) {
-  if (currentRound - record.roundIndex >= 2 && record.rawContent.length > LEVEL1_CLEAR_THRESHOLD) {
+  // Never wipe read_file results mid-loop: the model needs the exact lines it read
+  // across multi-slice walkthroughs to cite line numbers and symbols verbatim.
+  if (
+    record.name !== 'read_file' &&
+    currentRound - record.roundIndex >= 2 &&
+    record.rawContent.length > LEVEL1_CLEAR_THRESHOLD
+  ) {
     return `[Cleared after read: ${record.summary || record.name}; re-read if needed]`;
   }
   return record.rawContent;
@@ -971,6 +1034,7 @@ async function streamAnthropicToolLoop(args) {
     turns,
     imageDataUrl,
     maxTokens,
+    thinking,
     tools,
     executeTool,
     onToken,
@@ -1024,8 +1088,8 @@ async function streamAnthropicToolLoop(args) {
 
     const reqBody = {
       model,
-      max_tokens: maxTokens,
-      system,
+      max_tokens: maxTokens + (thinking ? ANTHROPIC_THINKING_HEADROOM : 0),
+      system: anthropicSystemPayload(system),
       messages,
       stream: true,
       ...(allowTools ? { tools: anthropicTools } : {})
@@ -1056,6 +1120,8 @@ async function streamAnthropicToolLoop(args) {
         if (ev.delta.type === 'text_delta') {
           if (typeof onActivity === 'function') onActivity('text');
           answer.add(ev.delta.text);
+        } else if (ev.delta.type === 'thinking_delta') {
+          if (typeof onActivity === 'function') onActivity('thinking');
         } else if (ev.delta.type === 'input_json_delta' && toolBlocks.has(ev.index)) {
           if (typeof onActivity === 'function') onActivity('other');
           toolBlocks.get(ev.index).jsonText += ev.delta.partial_json || '';
@@ -1219,37 +1285,82 @@ async function streamGeminiToolLoop(args) {
       }
     }
 
+    const PREAMBLE_BUFFER_CHARS = 80;
+    const roundTextChunks = [];
+    let roundBufferedChars = 0;
+    let flushedLive = !allowTools;
     const answer = answerText(onToken);
-    const functionCalls = [];
+    const functionCallParts = [];
+    const rawModelParts = [];
     let stop = '';
+    let lastUsage = null;
+
+    const pushRoundText = (txt) => {
+      if (flushedLive) {
+        answer.add(txt);
+        return;
+      }
+      roundTextChunks.push(txt);
+      roundBufferedChars += txt.length;
+      // Only hold a short lookahead window in tool-enabled rounds so a 1-line tool
+      // preamble ("Let me check...") does not leak, while real answers stream live
+      // as soon as they exceed 80 chars (keeping TTFB ~1s instead of waiting for EOF).
+      if (roundBufferedChars > PREAMBLE_BUFFER_CHARS) {
+        flushedLive = true;
+        for (const piece of roundTextChunks) answer.add(piece);
+        roundTextChunks.length = 0;
+      }
+    };
 
     for await (const chunk of stream) {
       const candidate = chunk && Array.isArray(chunk.candidates) ? chunk.candidates[0] : null;
       const parts = (candidate && candidate.content && candidate.content.parts) || [];
+      let sawPartText = false;
       for (const p of parts) {
-        if (p && p.functionCall) {
+        if (!p) continue;
+        if (p.thought) {
+          if (typeof onActivity === 'function') onActivity('thinking');
+          const thoughtClone = { thought: true };
+          if (typeof p.text === 'string') thoughtClone.text = p.text;
+          if (p.thoughtSignature !== undefined) thoughtClone.thoughtSignature = p.thoughtSignature;
+          rawModelParts.push(thoughtClone);
+        } else if (p.functionCall) {
           if (typeof onActivity === 'function') onActivity('other');
-          functionCalls.push(p.functionCall);
+          // Preserve Gemini 3.x thoughtSignature verbatim on the functionCall part so
+          // multi-round tool calls never fail with HTTP 400 missing thought_signature.
+          const cloned = { functionCall: { name: p.functionCall.name, args: p.functionCall.args || {} } };
+          if (p.functionCall.id !== undefined) cloned.functionCall.id = p.functionCall.id;
+          if (p.thoughtSignature !== undefined) cloned.thoughtSignature = p.thoughtSignature;
+          functionCallParts.push(cloned);
+          rawModelParts.push(cloned);
+        } else if (typeof p.text === 'string' && p.text) {
+          sawPartText = true;
+          if (typeof onActivity === 'function') onActivity('text');
+          pushRoundText(p.text);
         }
       }
-      const t = chunk && chunk.text;
-      if (t) {
-        if (typeof onActivity === 'function') onActivity('text');
-        answer.add(t);
+      if (!sawPartText && parts.length === 0) {
+        const t = chunk && chunk.text;
+        if (t) {
+          if (typeof onActivity === 'function') onActivity('text');
+          pushRoundText(t);
+        }
       }
+      if (chunk && chunk.usageMetadata) lastUsage = chunk.usageMetadata;
       if (candidate && candidate.finishReason) stop = candidate.finishReason;
       else if (!stop && chunk && chunk.promptFeedback && chunk.promptFeedback.blockReason) stop = 'SAFETY';
     }
 
-    if (allowTools && functionCalls.length > 0) {
+    if (allowTools && functionCallParts.length > 0) {
       const isTruncated = LENGTH_STOPS.has(String(stop || '').toLowerCase());
       const modelTurn = {
         role: 'model',
-        parts: functionCalls.map((fc) => ({ functionCall: { name: fc.name, args: fc.args || {} } }))
+        parts: rawModelParts
       };
       const toolRecords = [];
 
-      for (const fc of functionCalls) {
+      for (const part of functionCallParts) {
+        const fc = part.functionCall;
         if (isTruncated) {
           toolRecords.push({
             roundIndex: roundIdx,
@@ -1278,6 +1389,19 @@ async function streamGeminiToolLoop(args) {
       continue;
     }
 
+    if (!flushedLive && roundTextChunks.length > 0) {
+      for (const piece of roundTextChunks) answer.add(piece);
+    }
+
+    if (typeof args.onUsage === 'function' && lastUsage) {
+      try {
+        args.onUsage({
+          inputTokens: lastUsage.promptTokenCount || 0,
+          outputTokens: lastUsage.candidatesTokenCount || 0,
+          cachedInputTokens: lastUsage.cachedContentTokenCount || 0
+        });
+      } catch (_) {}
+    }
     return settleAnswer(answer.finish(stop, { cutShort: !!(signal && signal.aborted) }), onToken, lengthCut);
   }
 
@@ -1377,8 +1501,9 @@ function createLLM(settings) {
       const deepTimeoutMs =
         Number.isFinite(params.deepTimeoutMs) && params.deepTimeoutMs > 0 ? params.deepTimeoutMs : 35000;
       const wallController = new AbortController();
+      const timeoutMessage = `Deep repository lookup timed out after ${Math.round(deepTimeoutMs / 1000)} s. Please try again.`;
       const wallTimer = setTimeout(() => {
-        wallController.abort(new Error('Deep repository lookup timed out. Please try again.'));
+        wallController.abort(new Error(timeoutMessage));
       }, deepTimeoutMs);
       if (typeof wallTimer.unref === 'function') wallTimer.unref();
 
@@ -1400,6 +1525,13 @@ function createLLM(settings) {
       try {
         return await streamWithTools(provider, trackedArgs, minimaxRegion);
       } catch (error) {
+        // A stream cut by the wall timer ends with no text, which would show as
+        // "empty answer". Say what really happened.
+        if (wallController.signal.aborted && !(params.signal && params.signal.aborted)) {
+          const timedOut = new Error(timeoutMessage);
+          timedOut.timedOut = true;
+          throw timedOut;
+        }
         const failedAtRound0 = error && (error.toolRound === 0 || error.toolRound === undefined);
         if (failedAtRound0 && !emittedTokens && !combinedSignal.aborted && shouldFallbackFromTools(error)) {
           try {

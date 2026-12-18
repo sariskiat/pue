@@ -148,3 +148,42 @@ test('Scenario 5: Batch OpenAI transcription omits forced language=en and prompt
     Module._load = origLoad;
   }
 });
+
+test('Scenario 6: OpenAIRealtimeSTT queues early commit before session.updated, filters Whisper hallucinations, and handles odd-byte PCM safely', async () => {
+  const { OpenAIRealtimeSTT } = require('../src/stt-streaming');
+  const sent = [];
+  let socketInstance = null;
+  class FakeWS {
+    constructor() {
+      this.readyState = 1;
+      this.listeners = {};
+      socketInstance = this;
+    }
+    on(ev, fn) { this.listeners[ev] = fn; }
+    send(payload) { sent.push(JSON.parse(payload)); }
+    close() { this.readyState = 3; }
+    emit(ev, data) { if (this.listeners[ev]) this.listeners[ev](data); }
+  }
+
+  const transcripts = [];
+  const stt = new OpenAIRealtimeSTT('sk-test', {
+    WebSocketImpl: FakeWS,
+    onTranscript: (t) => transcripts.push(t)
+  });
+  await stt.connect();
+  socketInstance.emit('open');
+
+  // Audio + commit arrive BEFORE session.updated (e.g. quick Hold: Them release)
+  // Pass an odd-length buffer (6001 bytes) to also verify odd-byte safety
+  stt.sendAudio(Buffer.alloc(6001, 5));
+  assert.equal(stt.commit(), false, 'commit deferred until session.updated');
+
+  socketInstance.emit('message', JSON.stringify({ type: 'session.updated' }));
+  assert.ok(sent.some((e) => e.type === 'input_audio_buffer.append'), 'buffered audio flushed');
+  assert.ok(sent.some((e) => e.type === 'input_audio_buffer.commit'), 'deferred commit fired after flush');
+
+  // Hallucination filter drops phantom silence text, keeps real speech
+  socketInstance.emit('message', JSON.stringify({ type: 'conversation.item.input_audio_transcription.completed', item_id: 'i1', transcript: 'Thank you.' }));
+  socketInstance.emit('message', JSON.stringify({ type: 'conversation.item.input_audio_transcription.completed', item_id: 'i2', transcript: 'ทำไมใช้ worst shelf ครับ' }));
+  assert.deepEqual(transcripts, ['ทำไมใช้ worst shelf ครับ']);
+});

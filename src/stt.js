@@ -16,7 +16,7 @@ function looksLikeHallucination(raw) {
   const t = trimmed.replace(/[.,!?…]+$/g, '').trim().toLowerCase();
   const artifacts = new Set([
     'thank you', 'thank you very much', 'thank you for watching', 'thanks for watching',
-    'please subscribe', 'like and subscribe', 'bye-bye', 'bye bye', 'bye', 'you', 'okay'
+    'subscribe', 'please subscribe', 'like and subscribe', 'bye-bye', 'bye bye', 'bye', 'you', 'okay'
   ]);
   return artifacts.has(t);
 }

@@ -11,6 +11,7 @@ const { createLLM, normalizeProviderName } = require('./src/llm');
 const { giveUpTimer } = require('./src/give-up');
 const { checkOwnKey } = require('./src/own-key-check');
 const { MODES } = require('./src/prompts');
+const { shouldUseDeepPath, resolveToolLoopPolicy, PI_TOOL_POLICY, resolveEffectiveAiRules, resolveTriageOptions, describeRunError } = require('./src/run-policy');
 const { rms16 } = require('./src/wav');
 const { createStreamingSTT, createInterviewerHoldController } = require('./src/stt-streaming');
 const { AdaptiveVAD, AudioRingBuffer } = require('./src/vad');
@@ -154,7 +155,7 @@ let slideBusy = false;
 let slideDisabled = false; // set when the chat key rejects slide captions (stops cost spam)
 let slideTxCursor = 0; // transcript.length at last emitted slide
 const FLUSH_MS = 900;
-const STREAM_INACTIVITY_MS = 25000; // abort a stalled LLM stream so state.busy can't wedge forever
+const STREAM_INACTIVITY_MS = 40000; // abort a stalled LLM stream so state.busy can't wedge forever
 const THINKING_PING_MS = 5000; // at most one "Thinking…" signal to the renderer per 5 s
 const MIN_BYTES = Math.floor(16000 * 2 * 0.12); // ~0.12s
 const RMS_GATE = 180;
@@ -179,7 +180,7 @@ const vad = {
   you: new AdaptiveVAD({
     onsetThreshold: 220,
     offsetThreshold: 130,
-    silenceFrames: 18,       // ~540ms silence before end
+    silenceFrames: 35,       // ~1050ms silence so natural Thai mid-sentence pauses are not chopped into 1-word shards
     onSpeechStart: () => send('vad:state', { channel: 'you', speaking: true }),
     onSpeechEnd: (dur) => {
       commitStreamingChannel('you');
@@ -890,12 +891,33 @@ async function setCapturing(active) {
 }
 
 // -------- feature runner --------
+let activeFeatureRunSeq = 0;
+let activeFeaturePromise = null;
+
 async function runFeature(mode, userText) {
-  if (state.busy) return;
   const def = MODES[mode];
   if (!def) return;
+  if (state.busy) {
+    // Live answer requests (answerThis / say / assist / ask) supersede a stale
+    // in-flight answer instead of being silently dropped while busy.
+    if (mode === 'recap') return;
+    activeFeatureRunSeq++;
+    if (activeFeatureAbort) {
+      try { activeFeatureAbort.abort(new Error('Superseded by newer question.')); } catch (_) {}
+      activeFeatureAbort = null;
+    }
+    if (activeFeaturePromise) {
+      await Promise.race([
+        activeFeaturePromise.catch(() => {}),
+        new Promise((resolve) => setTimeout(resolve, 400))
+      ]);
+    }
+  }
+  const runSeq = ++activeFeatureRunSeq;
+  const isSuperseded = () => runSeq !== activeFeatureRunSeq;
   state.busy = true;
   let streamSettled = false; // drop stray tokens from a stream we've already abandoned
+  const runPromise = (async () => {
   try {
     const settings = store.getSettings();
     const llm = createLLM(settings);
@@ -952,6 +974,29 @@ async function runFeature(mode, userText) {
         ? getWorkspaceStore().workspaceMemoryBlock(activeWs.id, activeRoundId)
         : '';
     const fullProfile = getProfileStore().getProfile();
+    const wsRootEntries = activeWs ? getWorkspaceStore().allowedRootEntriesForWorkspace(activeWs.id) : [];
+    const profileRootEntries = getProfileStore().listAllowedRootEntries();
+    const recentThemForRoots = (roundProj.transcript && roundProj.transcript.length ? roundProj.transcript : transcript)
+      .filter((t) => t && t.channel === 'them')
+      .slice(-3)
+      .map((t) => t.text || '')
+      .join(' ');
+    const queryLowerForRoots = `${userText || ''} ${recentThemForRoots}`.toLowerCase();
+    const mentionsProfileRoot = profileRootEntries.some(
+      (r) => r && r.name && r.name.length >= 3 && queryLowerForRoots.includes(r.name.toLowerCase())
+    );
+    // Keep live answer modes (answerThis / say / assist) tool searches scoped strictly to
+    // the active workspace's roots unless the question names a global profile repo (PER-002).
+    const isLiveVoiceMode = mode === 'answerThis' || mode === 'say' || mode === 'assist';
+    const allowedRootEntries =
+      isLiveVoiceMode && wsRootEntries.length > 0 && !mentionsProfileRoot
+        ? wsRootEntries
+        : [...wsRootEntries, ...profileRootEntries];
+    const toolbox = createScopedToolbox(allowedRootEntries);
+    const isDeepMode = shouldUseDeepPath({ mode, smart: !!settingsForPrompt.smart, hasRoots: toolbox.hasRoots });
+    const toolPolicy = resolveToolLoopPolicy({ mode });
+    const effectiveAiRules = resolveEffectiveAiRules(activeWs, settingsForPrompt.aiRules);
+    const triageOpts = resolveTriageOptions({ mode, isDeepMode });
 
     const triaged = triageContext({
       mode,
@@ -962,10 +1007,13 @@ async function runFeature(mode, userText) {
       workspaceMemory: wsMemory,
       profile: fullProfile,
       qaTurns: roundProj.qaTurns || [],
+      perceptionTraces: roundProj.perceptionTraces || [],
       slides: slideStore.list(),
-      aiRules: settingsForPrompt.aiRules || ''
+      aiRules: effectiveAiRules,
+      topK: triageOpts.topK,
+      p1BudgetChars: triageOpts.p1BudgetChars
     });
-    const system = triaged.systemPrompt;
+    const system = isDeepMode ? `${triaged.systemPrompt}${PI_TOOL_POLICY}` : triaged.systemPrompt;
     const turnsForStream = triaged.conversationTurns;
     let fallbackSystem = null;
     let fallbackTurns = null;
@@ -985,30 +1033,30 @@ async function runFeature(mode, userText) {
       } catch (_) {}
     }
 
-    const allowedRootEntries = [
-      ...getProfileStore().listAllowedRootEntries(),
-      ...(activeWs ? getWorkspaceStore().allowedRootEntriesForWorkspace(activeWs.id) : [])
-    ];
-    const toolbox = createScopedToolbox(allowedRootEntries);
-    const isDeepMode = mode !== 'leetcode' && (mode === 'ask' || !!settingsForPrompt.smart) && toolbox.hasRoots;
-
     if (isDeepMode) {
-      const expanded = triageContext({
-        mode,
-        transcript: roundProj.transcript && roundProj.transcript.length ? roundProj.transcript : transcript,
-        rollingSummary: roundProj.rollingSummary || '',
-        userText: userText || '',
-        workspace: activeWs,
-        workspaceMemory: wsMemory,
-        profile: fullProfile,
-        qaTurns: roundProj.qaTurns || [],
-        slides: slideStore.list(),
-        aiRules: settingsForPrompt.aiRules || '',
-        topK: 10,
-        p1BudgetChars: 6500
-      });
-      fallbackSystem = expanded.systemPrompt;
-      fallbackTurns = expanded.conversationTurns;
+      if (isLiveVoiceMode) {
+        // Live modes already use topK=8 / 5500 chars; reuse instead of running triageContext twice.
+        fallbackSystem = triaged.systemPrompt;
+        fallbackTurns = triaged.conversationTurns;
+      } else {
+        const expanded = triageContext({
+          mode,
+          transcript: roundProj.transcript && roundProj.transcript.length ? roundProj.transcript : transcript,
+          rollingSummary: roundProj.rollingSummary || '',
+          userText: userText || '',
+          workspace: activeWs,
+          workspaceMemory: wsMemory,
+          profile: fullProfile,
+          qaTurns: roundProj.qaTurns || [],
+          perceptionTraces: roundProj.perceptionTraces || [],
+          slides: slideStore.list(),
+          aiRules: effectiveAiRules,
+          topK: 10,
+          p1BudgetChars: 6500
+        });
+        fallbackSystem = expanded.systemPrompt;
+        fallbackTurns = expanded.conversationTurns;
+      }
     }
 
     // Watchdog: a provider that stalls mid-stream would otherwise hang the await forever,
@@ -1017,6 +1065,7 @@ async function runFeature(mode, userText) {
     // provider stops generating and billing an answer pue no longer shows.
     const guard = giveUpTimer(STREAM_INACTIVITY_MS, 'the model stopped responding (timed out). Please try again.');
     const cancelController = new AbortController();
+    cancelController.signal.addEventListener('abort', () => { streamSettled = true; }, { once: true });
     activeFeatureAbort = cancelController;
     const requestSignal = AbortSignal.any([guard.signal, cancelController.signal]);
     const rearm = guard.rearm;
@@ -1027,6 +1076,7 @@ async function runFeature(mode, userText) {
     );
     let answerStarted = false;
     let thinkingSentAt = 0;
+    let tokenUsage = null;
     const noteActivity = (kind) => {
       if (streamSettled) return;
       rearm();
@@ -1036,24 +1086,30 @@ async function runFeature(mode, userText) {
       }
     };
     let finalAnswerText = '';
+    // Match Pi / Claude Code output headroom (16k tokens; billed only on actual
+    // tokens generated) so Thai answers + internal thinking never truncate.
+    const featureMaxTokens = 16384;
     try {
       finalAnswerText = await Promise.race([
         llm.stream({
           system,
           turns: turnsForStream,
           imageDataUrl,
+          maxTokens: featureMaxTokens,
           onToken: (t) => { if (streamSettled) return; answerStarted = true; rearm(); send('llm:token', { text: t }); },
           onActivity: noteActivity,
+          onUsage: (u) => { tokenUsage = u; },
           signal: guard.signal,
           ...(isDeepMode
             ? {
                 signal: requestSignal,
                 tools: TOOL_DEFINITIONS,
-                maxToolRounds: 4,
-                deepTimeoutMs: 35000,
+                maxToolRounds: toolPolicy.maxToolRounds,
+                deepTimeoutMs: toolPolicy.deepTimeoutMs,
                 fallbackSystem,
                 fallbackTurns,
                 onToolCall: (info) => {
+                  if (isSuperseded()) return;
                   rearm();
                   const detail = (info.args && (info.args.relPath || info.args.query || info.args.rootName)) || info.name;
                   send('llm:tool', { name: info.name, detail: String(detail), round: info.round });
@@ -1092,9 +1148,10 @@ async function runFeature(mode, userText) {
       ]);
     } finally {
       streamSettled = true;
-      activeFeatureAbort = null;
+      if (!isSuperseded()) activeFeatureAbort = null;
       guard.clear();
     }
+    if (isSuperseded()) return;
     if (activeWs && activeRoundId && finalAnswerText && mode !== 'leetcode' && mode !== 'recap') {
       try {
         getWorkspaceStore().appendRoundEvent(activeWs.id, activeRoundId, {
@@ -1103,24 +1160,29 @@ async function runFeature(mode, userText) {
           userText: userText || '',
           category: (triaged && triaged.category) || category || 'general',
           answer: finalAnswerText,
-          citedSources: Array.from(citedSources)
+          citedSources: Array.from(citedSources),
+          ...(tokenUsage ? { usage: tokenUsage } : {})
         });
       } catch (_) {}
     }
     send('llm:done', {});
     clearOwnKeyFailed(settings.provider);
   } catch (e) {
+    if (isSuperseded()) return;
     recordEvent({ level: 'error', event: e && e.emptyAnswer ? 'llm_empty_answer' : 'llm_failed', msg: e && e.message ? e.message : String(e), frame: 'runFeature', context: { mode, provider: store.getSettings().provider, finishReason: (e && e.finishReason) || null, stopKind: (e && e.stopKind) || null, retryFailed: (e && e.retryFailed) || null } });
     if (e && e.ownKeyFailed) {
       markOwnKeyFailed(e.ownKeyFailed.provider);
       send('llm:error', { message: `Your ${e.ownKeyFailed.providerName} key did not work. Open Settings to update your key.` });
       return;
     }
-    send('llm:error', { message: e && e.message ? e.message : String(e) });
+    send('llm:error', { message: describeRunError(e, createLLM(store.getSettings())) });
   } finally {
     streamSettled = true;
-    state.busy = false;
+    if (!isSuperseded()) state.busy = false;
   }
+  })();
+  activeFeaturePromise = runPromise;
+  return runPromise;
 }
 
 // -------- IPC --------
@@ -1319,10 +1381,20 @@ ipcMain.on('llm:cancel', () => {
     activeFeatureAbort = null;
   }
 });
+let lastSystemPcmAt = 0;
 ipcMain.on('mic:pcm', (_e, arrayBuffer) => {
-  if (state.capturing) routeAudio(interviewerHold.resolveMicChannel(), arrayBuffer);
+  if (!state.capturing) return;
+  const targetChannel = interviewerHold.resolveMicChannel();
+  // Prevent interleaving mic PCM and live system-audio loopback into the same 16kHz 'them' socket
+  // when meetingAudio is active and the user also presses Hold: Them.
+  if (targetChannel === 'them' && (Date.now() - lastSystemPcmAt) < 1500) return;
+  routeAudio(targetChannel, arrayBuffer);
 });
-ipcMain.on('system:pcm', (_e, arrayBuffer) => { if (state.capturing) routeAudio('them', arrayBuffer); });
+ipcMain.on('system:pcm', (_e, arrayBuffer) => {
+  if (!state.capturing) return;
+  lastSystemPcmAt = Date.now();
+  routeAudio('them', arrayBuffer);
+});
 ipcMain.on('mouse:ignore', (_e, v) => { if (win) win.setIgnoreMouseEvents(!!v, { forward: true }); });
 // Window dragging is done here rather than with CSS drag regions, which misbehave while the
 // renderer toggles click-through. The window follows the cursor until the renderer says stop.

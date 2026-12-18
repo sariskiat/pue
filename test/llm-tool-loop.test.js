@@ -228,6 +228,100 @@ test('Anthropic and Gemini streaming tool loops complete without EMPTY_ANSWER_ME
   assert.equal(gemOut, 'Gemini grounded answer.');
 });
 
+test('Gemini 3.x streaming tool loop preserves thoughtSignature on functionCall parts across rounds', async () => {
+  geminiReplies = [
+    [
+      {
+        candidates: [
+          {
+            content: {
+              parts: [
+                { thought: true, text: 'Let me check seed in config.yaml' },
+                {
+                  functionCall: { name: 'grep_files', args: { query: 'seed' } },
+                  thoughtSignature: 'sig_gemini3_abc123'
+                }
+              ]
+            },
+            finishReason: 'STOP'
+          }
+        ]
+      }
+    ],
+    [
+      {
+        candidates: [{ content: { parts: [{ text: 'Seed is 20261117.' }] }, finishReason: 'STOP' }]
+      }
+    ]
+  ];
+
+  const gemLlm = createLLM({
+    provider: 'gemini',
+    smart: false,
+    apiKeys: { gemini: 'AIza-test' },
+    models: { gemini: { fast: 'gemini-3.8-flash', smart: 'gemini-3.8-flash' } }
+  });
+  const gemOut = await gemLlm.stream({
+    system: 'sys',
+    turns: [{ role: 'user', text: 'What seed?' }],
+    tools: TOOL_DEFINITIONS,
+    onToken: () => {},
+    executeTool: async () => ({ content: 'config.yaml:8: seed: 20261117', summary: 'grep seed', isError: false })
+  });
+  assert.equal(gemOut, 'Seed is 20261117.');
+  assert.equal(geminiRequests.length, 2);
+  const round1ModelTurn = geminiRequests[1].contents.find((c) => c.role === 'model');
+  assert.ok(round1ModelTurn, 'round 1 must include prior model functionCall turn');
+  const fcPart = round1ModelTurn.parts.find((p) => p.functionCall);
+  assert.equal(fcPart.thoughtSignature, 'sig_gemini3_abc123');
+});
+
+test('Gemini tool loop suppresses round-0 preamble filler when functionCall is emitted and reports usage telemetry (GOV-021)', async () => {
+  geminiReplies = [
+    [
+      {
+        candidates: [
+          {
+            content: {
+              parts: [
+                { text: 'Let me check validity.py...' },
+                { functionCall: { name: 'grep_files', args: { query: 'MEAT_TAGS' } }, thoughtSignature: 'sig_2' }
+              ]
+            },
+            finishReason: 'STOP'
+          }
+        ]
+      }
+    ],
+    [
+      {
+        candidates: [{ content: { parts: [{ text: 'Meat tags are pork, beef, chicken, seafood.' }] }, finishReason: 'STOP' }],
+        usageMetadata: { promptTokenCount: 1200, candidatesTokenCount: 45, cachedContentTokenCount: 900 }
+      }
+    ]
+  ];
+
+  const streamed = [];
+  let reportedUsage = null;
+  const gemLlm = createLLM({
+    provider: 'gemini',
+    smart: false,
+    apiKeys: { gemini: 'AIza-test' },
+    models: { gemini: { fast: 'gemini-3.8-flash', smart: 'gemini-3.8-flash' } }
+  });
+  const out = await gemLlm.stream({
+    system: 'sys',
+    turns: [{ role: 'user', text: 'Which meat tags?' }],
+    tools: TOOL_DEFINITIONS,
+    onToken: (t) => streamed.push(t),
+    onUsage: (u) => { reportedUsage = u; },
+    executeTool: async () => ({ content: 'validity.py:6: MEAT_TAGS = ...', summary: 'grep MEAT_TAGS', isError: false })
+  });
+  assert.equal(out, 'Meat tags are pork, beef, chicken, seafood.');
+  assert.equal(streamed.join(''), 'Meat tags are pork, beef, chicken, seafood.', 'round-0 filler must not leak into streamed answer');
+  assert.deepEqual(reportedUsage, { inputTokens: 1200, outputTokens: 45, cachedInputTokens: 900 });
+});
+
 test('length-truncated tool calls are rejected without executing executeTool', async () => {
   openAiReplies = [
     [

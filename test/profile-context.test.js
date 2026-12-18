@@ -65,3 +65,10 @@ test('appendAiRules: trims surrounding whitespace before clipping', () => {
   assert.match(prompt, /rule one\./);
   assert.ok(!prompt.includes('   rule one.   '));
 });
+
+test('appendAiRules: preserves thorough workspace rules up to 24k chars without clipping the tail', () => {
+  const tail = 'END-OF-21K-RULES-MARKER';
+  const rules = 'r'.repeat(21000) + tail;
+  const prompt = appendAiRules('Base', rules);
+  assert.ok(prompt.includes(tail));
+});

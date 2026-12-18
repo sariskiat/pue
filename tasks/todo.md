@@ -1,302 +1,91 @@
-# Task Breakdown: pue Candidate Interview Copilot
+# Task Breakdown: pue Live Prescreen Copilot & Agent-Checklist Hardening
 
 Plan reference: [tasks/plan.md](plan.md)
 Master spec: [SPEC.md](../SPEC.md)
+Prior baseline: Phases 1–5 (Tasks 1–14) completed (`947cf1a`).
 
-Every task follows TDD: write `Given / When / Then` QA scenarios first, write failing `node:test` cases, implement minimal code, and run focused + repo checks.
+Every code task follows TDD: `Given / When / Then` scenarios -> failing `node:test` -> minimal fix -> focused test + `npm test` + `node verify.js`.
 
 ---
 
-## Phase 1: Foundation (`core-byok-fork`)
+## Phase A: Core Retrieval, Voice & Loop Hardening
 
-## Task 1: Seed `pue` from `pue` and remove standalone `publik`, `updater`, and `applink` files
+## Task 1: Upgrade to Pi/Claude-Code context architecture (static cached system prompt, relevance-gated optional RAG, follow-up continuity, workspace isolation, Question-First rule)
 
-**Description:** Copy the cloned `Blueturboguy07/pue` tree into `/Users/saris.kia.adm/Desktop/pue` without overwriting `SPEC*.md`, `docs/intent/`, or `tasks/`. Remove the starter `main.py`, build a rule-based delete manifest with asserted count to remove standalone `publik`, `updater`, and `applink` files/scripts/tests, update `package.json` metadata (`name: "pue"`), and install dependencies.
+**Description:** Fix the root causes of RAG tunnel-vision, broken follow-ups, cache busting, and cross-repo hijacking proven in real logs (`rnd_caa97f55da8a.jsonl` turns 7–12 and `rnd_0421650ad4b0.jsonl` turn 7):
+1. **Static cached system prompt (`RUN-015`):** Keep `systemPrompt` static across turns (mode rules + Question-First rule + `GROUNDING_RULES` + effective `workspace.aiRules` + static P0 workspace brief + same-workspace prior round summary). Add Anthropic prompt caching (`system: [{ type: 'text', text: system, cache_control: { type: 'ephemeral' } }]`) in `src/llm.js` (`streamAnthropic` and `streamAnthropicToolLoop`) so the static prefix stays warm across the entire 20-minute call.
+2. **Workspace-first isolation & query hygiene (`PER-002`, `MEM-004`, `MEM-005`):** Keep verbose `workspace.role` out of `buildRetrievalQuery` when real speech/text exists; score `ws.files` first in code; omit unrelated global `prof.repos` cards from P2 when the active workspace has its own attached files unless the query explicitly names one.
+3. **Minimum BM25 relevance gate + optional-reference placement (`MEM-087`, `ACT-025`, `PER-016`):** Add a calibrated `minBm25` threshold in `scoreChunks` so off-repo/general/personal questions inject **0 noisy chunks** instead of flooding context with unrelated excerpts. Place matched chunks that pass the gate inside the current user turn (preserving static system cache) under `<optional_reference>` with explicit wording: use ONLY if directly relevant to the current question; ignore otherwise.
+4. **Follow-up continuity on `answerThis` (`PER-015` balanced with thread coherence):** Pass up to 4 recent Q&A turns plus a compact tail (last 6 turns) of recent conversation as background context on `answerThis`, clearly separated from the highlighted current question so follow-ups like `"แล้วถ้าเพิ่มข้อมูลล่ะ?"` never lose their subject.
+5. **Question-First prompt rule (`src/prompts.js`) & `chunksConsidered` fix (`src/context-triage.js:322`):** Instruct the model to answer the exact question asked first and ignore any excerpt that does not directly help; fix leftover `pool.length` -> `chunksConsidered`. (Update `tasks/deviations.md` and `test/context-triage.test.js` for the explicit Pi-style static-system / user-turn-evidence upgrade.)
 
 **Acceptance criteria:**
-- [x] `main.py`, `vendor/app-link`, `publik-updater.cjs`, `publik-update-verify.cjs`, `renderer/publik-card.js`, `src/publik*.js`, `src/publik-build.json`, `src/publik-gate-preload.cjs`, `src/applink*.js`, and `publik`/`updater`/`applink` test files are absent, verified by a rule-built count check before deletion.
-- [x] `npm install` completes cleanly and `SPEC*.md`, `docs/intent/`, and `tasks/` remain intact.
+- [x] `systemPrompt` stays byte-identical across two different questions in the same workspace/round (enabling Anthropic prompt caching), and `streamAnthropic` sends `cache_control: { type: 'ephemeral' }` on the system block.
+- [x] Off-repo/general questions (`"Before the 2025 ChatGPT boom, how did you work in data science?"`, `"Help the hotel guest"`) receive `0` forced RAG chunks, while real LMWN thinking and dev-logic questions retrieve their controlling sources in `<optional_reference>`.
+- [x] `answerThis` includes recent conversation background + up to 4 recent Q&A turns clearly separated from the current question, so follow-up pronouns resolve naturally.
+- [x] Unrelated global `prof.repos` (`new-site-planner`) never enter P2 or `<optional_reference>` unless explicitly named.
+- [x] `src/prompts.js` states the Question-First rule explicitly and `perceptionTrace.chunksConsidered` uses `chunksConsidered`.
 
 **Verification:**
-- [x] Tests pass: `node --test test/core-fork-layout.test.js`
-- [x] Build succeeds: `npm ls --depth=0`
-- [x] Manual check: Confirm `ls` shows `pue` codebase with `pue` `package.json` and zero standalone `publik*` or `applink*` files.
+- [x] Tests pass: `node --test test/context-triage.test.js test/repo-indexer-chunks.test.js test/prompts.test.js test/ask-failures.test.js test/llm-tool-loop.test.js`
+- [x] Build succeeds: `node --check src/context-triage.js && node --check src/repo-indexer.js && node --check src/prompts.js && node --check src/llm.js`
+- [x] Manual check: Confirm system prompt string equality across 2 consecutive questions in the same round.
 
 **Dependencies:** None
 
 **Files likely touched:**
-- `package.json`
-- `test/core-fork-layout.test.js`
-- `scripts/bootstrap-clean-fork.js` (scripted manifest + count assertion for file removal)
+- `src/context-triage.js`
+- `src/repo-indexer.js`
+- `src/prompts.js`
+- `src/llm.js`
+- `tasks/deviations.md`
+- `test/context-triage.test.js`
+- `test/prompts.test.js`
 
-**Estimated scope:** Medium (3 files authored/edited + scripted removal of standalone upstream files)
+**Estimated scope:** Medium (5–7 files; Note: check existing `test/context-triage.test.js` P1 ordering assertion and update cleanly if chunks move to user turn, or keep static P0/P2 in system and dynamic P1 in user turn with documented deviation in `tasks/deviations.md`.)
 
 ---
 
-## Task 2: Strip `publik` from `store.js`, `llm.js`, and `stt.js` and add legacy migration seed
+## Task 2: Verify Slice 1 live-voice routing, `Hold: Them` settle/auto-send, Thai/HTML/runs indexing, and per-workspace `aiRules`
 
-**Description:** Remove `publik` state, `apiKeys.publik`, `applinkSlidesConsent`, and `applyPublikDefault` from `src/store.js` while adding one-time `consumeLegacyProfileSeed()`. Remove `publik` routing, headers, and refusal-retry branches from `src/llm.js` and `src/stt.js`, keeping all BYOK providers and local/cloud STT intact.
+**Description:** Verify and tighten the already-implemented Slice 1 vertical path end-to-end: single-stream fast path for `answerThis`/`say`/`assist` even when `smart: true` (`CMP-073`, `REA-025`), `Hold: Them` clear-on-press + 1.5s settle-on-release + optional `Auto-send` toggle (`CMP-001`, `CMP-006`), Thai `Intl.Segmenter` + safe HTML/JSON extraction + `runs/`/`.jsonl` exclusion (`MEM-005`, `PER-043`), and per-workspace `aiRules` with expanded P0 budgets (`3500`/`3000` chars). Add a behavioral unit test for the `Hold: Them` settle state machine (not just regex checks) so regressions cannot slip through.
 
 **Acceptance criteria:**
-- [x] `src/store.js`, `src/llm.js`, and `src/stt.js` contain zero references to `publik` or `applink`.
-- [x] `consumeLegacyProfileSeed()` extracts non-empty legacy `resumeText`, `starStories`, `jobDescription`, `whyCompany`, `salaryTarget`, and `questionsToAsk` once, sets `legacyMigrated: true`, and preserves saved API keys.
-- [x] Existing BYOK provider and STT unit tests pass without regression.
+- [x] `shouldUseDeepPath` returns `false` for `answerThis`/`say`/`assist` even with `smart: true`, and `true` only for typed `ask` with attached roots.
+- [x] `resolveEffectiveAiRules` selects non-empty `workspace.aiRules` over global `aiRules` (`MEM-004`).
+- [x] Behavioral test proves: hold press clears prior input (saved to undo), early Enter during settle window defers until `them` final arrives, and auto-send toggle fires once on `them` final without double-sending.
+- [x] `extractDocumentText` extracts visible text + embedded JSON objects/arrays from `.html` while stripping `<style>` and JS code; `indexRepository` skips `runs/` and `.jsonl`.
 
 **Verification:**
-- [x] Tests pass: `node --test test/store-legacy-migration.test.js test/llm.test.js test/stt.test.js`
-- [x] Build succeeds: `node --check src/store.js && node --check src/llm.js && node --check src/stt.js`
-- [x] Manual check: Run `rg -n "publik|applink" src/store.js src/llm.js src/stt.js` and confirm 0 matches.
+- [x] Tests pass: `node --test test/ask-failures.test.js test/repo-indexer-chunks.test.js test/workspace-store.test.js test/interviewer-hold.test.js`
+- [x] Build succeeds: `node verify.js`
+- [x] Manual check: Confirm `node --check` passes on all modified JS files.
 
 **Dependencies:** Task 1
 
 **Files likely touched:**
-- `src/store.js`
-- `src/llm.js`
-- `src/stt.js`
-- `src/stt-streaming.js`
-- `test/store-legacy-migration.test.js`
+- `test/interviewer-hold.test.js`
+- `renderer/renderer.js` (only if behavioral test uncovers an edge case)
 
-**Estimated scope:** Medium (5 files)
+**Estimated scope:** Small (1–2 files)
 
 ---
 
-## Task 3: Strip `publik`, `updates`, and `applink` from `main.js`, `preload.js`, and `renderer/`
+## Task 3: Add Deep-Path repeated-tool-call deduplication (`REA-004`, `REA-007`)
 
-**Description:** Remove `ensureSignedIn`, `publik*` state/wallet/batcher wiring, `startUpdates`, and `applink` server setup from `main.js` and `preload.js`. Remove `publik` UI cards, wallet status, `applink` consent prompts, and update buttons from `renderer/index.html`, `renderer/renderer.js`, and `renderer/styles.css` while preserving all `verify.js` ordering invariants.
+**Description:** Guard the bounded Deep Path (`ask` mode) against wasting rounds and wall time repeating identical `(toolName, args)` calls inside the same run (`REA-004`). When the model requests an exact tool call already executed in the same run, return a short structured `<untrusted_context>` notice pointing to the already-read result and instructing the model to answer or inspect a different file, without re-reading disk or burning another search.
 
 **Acceptance criteria:**
-- [x] `rg -n "publikhq\.com|ensureSignedIn|applink|publik" main.js preload.js src/ renderer/` returns 0 hits.
-- [x] `preload.js` exposes zero `publik*`, `updates*`, or `appLink*` methods or listener channels.
-- [x] Full `npm test` suite and `node verify.js` pass with exit code `0`.
+- [x] Calling `executeTool` twice with the same tool name and normalized arguments in one run executes the underlying filesystem handler once and returns a clear dedup notice on the second call.
+- [x] Calling the same tool with different arguments (`relPath`, `startLine`, `query`) executes normally.
+- [x] Existing tool-loop tests across OpenAI, Anthropic, and Gemini continue passing without regression.
 
 **Verification:**
-- [x] Tests pass: `npm test`
-- [x] Build succeeds: `node verify.js`
-- [x] Manual check: Verify `node --check main.js && node --check preload.js && node --check renderer/renderer.js`.
+- [x] Tests pass: `node --test test/repo-tools.test.js test/llm-tool-loop.test.js`
+- [x] Build succeeds: `node --check src/repo-tools.js`
+- [x] Manual check: Confirm dedup notice stays wrapped in `<untrusted_context>` (`ACT-001`).
 
 **Dependencies:** Task 2
-
-**Files likely touched:**
-- `main.js`
-- `preload.js`
-- `renderer/index.html`
-- `renderer/renderer.js`
-- `test/byok-boot-wiring.test.js`
-
-**Estimated scope:** Medium (5 files)
-
----
-
-## Checkpoint 1: After Tasks 1-3 (`core-byok-fork` complete)
-- [x] All unit tests pass (`npm test`)
-- [x] Static UI wiring check passes (`node verify.js`)
-- [x] Zero `publik` or `applink` references remain in runtime files
-- [x] Ready to build `profile-repo-index`
-
----
-
-## Phase 2: Global Profile & Repo Index (`profile-repo-index`)
-
-## Task 4: Build document extractor, unified chunker, and hybrid RRF scorer in `src/repo-indexer.js`
-
-**Description:** Create `src/repo-indexer.js` with `extractDocumentText` (supporting `.pdf`, `.docx`, `.md`, `.txt`, `.json`, `.yaml`, UTF-16 BOM, and zero-char scanned PDF warnings), `chunkText` outputting the unified `Chunk` schema (`~900` chars max, `~150` chars overlap, normalized `terms`), and `scoreChunks` combining BM25 lexical rank and exact code-symbol match rank via Reciprocal Rank Fusion (`1 / (60 + rank)`) with `maxPerSource = 2`.
-
-**Acceptance criteria:**
-- [x] `.pdf`, `.docx`, `.md`, `.txt`, and UTF-16 BOM files extract into unified `Chunk[]` records; a zero-text PDF returns `warning` metadata instead of throwing.
-- [x] `scoreChunks` ranks both prose keyword matches and exact camelCase/snake_case symbol matches via RRF (`k = 60`) and caps results at `2` chunks per `(sourceId, relPath)`.
-
-**Verification:**
-- [x] Tests pass: `node --test test/repo-indexer-chunks.test.js`
-- [x] Build succeeds: `node --check src/repo-indexer.js`
-- [x] Manual check: Inspect chunk provenance fields (`sourceId`, `sourceLabel`, `startLine`, `endLine`) in test output.
-
-**Dependencies:** Task 3
-
-**Files likely touched:**
-- `src/repo-indexer.js`
-- `test/repo-indexer-chunks.test.js`
-
-**Estimated scope:** Small (2 files)
-
----
-
-## Task 5: Add hardened async repo walker and incremental `fileMtimes` / `headSha` refresh
-
-**Description:** Extend `src/repo-indexer.js` with `indexRepository(rootPath, prevRepoRecord, opts)`. Enforce event-loop yielding every `50` files, a `5,000`-entry discovery cap, a `500`-file index cap prioritizing manifests and `README*` for a `<= 1,200`-char `RepoCard`, canonical `realpath` cycle/escape blocking, exclusions for binaries/minified bundles/lockfiles/`.git`/`node_modules`, and fast incremental refresh using `headSha` and `fileMtimes`.
-
-**Acceptance criteria:**
-- [x] Indexing skips `.git`, `node_modules`, binaries, `*.min.js`, `.svg`, `.csv`, files `> 256 KB`, symlink cycles, and symlinks pointing outside `rootPath`.
-- [x] Re-indexing an unchanged 200-file temp repo reuses `fileMtimes` and finishes in `< 100ms` without re-chunking unchanged files.
-
-**Verification:**
-- [x] Tests pass: `node --test test/repo-indexer-walk.test.js test/repo-indexer-chunks.test.js`
-- [x] Build succeeds: `node --check src/repo-indexer.js`
-- [x] Manual check: Verify `RepoCard` summary length is `<= 1,200` chars on a sample repo.
-
-**Dependencies:** Task 4
-
-**Files likely touched:**
-- `src/repo-indexer.js`
-- `test/repo-indexer-walk.test.js`
-
-**Estimated scope:** Small (2 files)
-
----
-
-## Task 6: Build persistent `src/profile-store.js` and wire `profile:*` IPC
-
-**Description:** Implement `src/profile-store.js` backed by `settings-store-core.js` (`<userData>/profile-index.json`, `0600` mode) managing global documents, repos, `seedFromLegacy()`, `listAllowedRoots()`, and human-only `promoteGlobalLesson` / `deprecateGlobalLesson`. Wire `profile:get`, `profile:pick-doc`, `profile:pick-repo`, `profile:remove-item`, `profile:reindex`, and `profile:deprecate-lesson` in `main.js` and `preload.js`.
-
-**Acceptance criteria:**
-- [x] Adding, re-indexing, and removing documents and repos persists across store reloads and updates `listAllowedRoots()` immediately.
-- [x] `promoteGlobalLesson` and `deprecateGlobalLesson` manage lesson status (`accepted`, `deprecated`, `superseded`) without deleting history.
-- [x] `preload.js` and `main.js` expose all six `profile:*` channels cleanly.
-
-**Verification:**
-- [x] Tests pass: `node --test test/profile-store.test.js && npm test`
-- [x] Build succeeds: `node verify.js`
-- [x] Manual check: Confirm `profile-index.json` writes with `0600` permissions in temp test dir.
-
-**Dependencies:** Task 5
-
-**Files likely touched:**
-- `src/profile-store.js`
-- `main.js`
-- `preload.js`
-- `test/profile-store.test.js`
-
-**Estimated scope:** Medium (4 files)
-
----
-
-## Checkpoint 2: After Tasks 4-6 (`profile-repo-index` complete)
-- [x] All unit tests pass (`npm test`)
-- [x] Repo walker handles symlinks, binaries, and incremental refresh within bounds
-- [x] `profile-index.json` persistence and legacy seeding verified
-
----
-
-## Phase 3: Job Workspaces & Session Dissection (`job-workspaces`)
-
-## Task 7: Build sharded `src/workspace-store.js` and append-only round JSONL ledger
-
-**Description:** Implement `src/workspace-store.js` storing `workspaces/index.json`, debounced `workspaces/<wsId>.json` (`1500ms` + `flushAll`), and lazy append-only `workspaces/<wsId>/rounds/<rndId>.jsonl` with write-failure pointer rollback. Support attaching JD/test files and test folders, creating/switching/clearing rounds non-destructively, `buildRoundProjection()`, strict per-workspace `workspaceMemoryBlock()`, `searchWorkspaceRounds()`, and `allowedRootsForWorkspace()`.
-
-**Acceptance criteria:**
-- [x] Workspace A and Workspace B maintain strictly isolated `workspaceMemoryBlock()`, `searchWorkspaceRounds()`, `allowedRootsForWorkspace()`, and `rounds/*.jsonl` files.
-- [x] Simulated disk error during `appendRoundEvent` rolls back in-memory `leafId` without corrupting subsequent parent links.
-- [x] `clearRoundTranscript` archives a non-empty round and opens a fresh round without erasing prior JSONL lines.
-
-**Verification:**
-- [x] Tests pass: `node --test test/workspace-store.test.js`
-- [x] Build succeeds: `node --check src/workspace-store.js`
-- [x] Manual check: Inspect generated `index.json`, `<wsId>.json`, and `<rndId>.jsonl` files in temp test directory.
-
-**Dependencies:** Task 6
-
-**Files likely touched:**
-- `src/workspace-store.js`
-- `test/workspace-store.test.js`
-
-**Estimated scope:** Small (2 files)
-
----
-
-## Task 8: Build pre-call Prep Brief prompt builder and parser in `src/prep-brief.js`
-
-**Description:** Implement `src/prep-brief.js` with `buildPrepBriefPrompt({ workspace, profile })` (combining workspace JD/test chunks, human role notes, global `RepoCard`s, experience highlights, and prior round `openWeaknessesToRepair`) and forgiving deterministic `parsePrepBrief(text)` returning `{ summary, repoMatches, testPlan, likelyQuestions, priorRoundFocus }`.
-
-**Acceptance criteria:**
-- [x] `buildPrepBriefPrompt` includes JD/test evidence, global repo cards, and any `openWeaknessesToRepair` from the latest dissected round in that same workspace.
-- [x] `parsePrepBrief` parses structured Markdown headings into typed fields and degrades gracefully on malformed model output without throwing.
-
-**Verification:**
-- [x] Tests pass: `node --test test/prep-brief.test.js`
-- [x] Build succeeds: `node --check src/prep-brief.js`
-- [x] Manual check: Verify prompt wraps JD/test excerpts inside `<untrusted_context>` tags.
-
-**Dependencies:** Task 7
-
-**Files likely touched:**
-- `src/prep-brief.js`
-- `test/prep-brief.test.js`
-
-**Estimated scope:** Small (2 files)
-
----
-
-## Task 9: Build post-round Session Dissector (`src/round-dissector.js`) and 3-tier Failure Journal
-
-**Description:** Implement `src/round-dissector.js` (`buildDissectionPrompt`, `parseDissection`) and wire `endRound`, `resumeWindowMs = 30m`, `catchUpPendingRounds`, `listFailureJournal`, and `decideCandidateLesson` into `src/workspace-store.js`. Dissection compares interviewer questions, copilot suggestions, spoken `"you"` turns, and `PerceptionTrace` drops to write `qaReview`, `missedOpportunities`, `interviewerSignals`, `nextRoundCheckpoint`, L0 `failure_fact`s, and `proposed` L1 `candidate_lesson`s in `failure-journal.jsonl`.
-
-**Acceptance criteria:**
-- [x] Ending a round with `>= 4` turns writes a parsed `dissection` plus L0 `failure_fact` and L1 `candidate_lesson` (`status: 'proposed'`) entries to `failure-journal.jsonl`.
-- [x] `proposed` L1 lessons never appear in `workspaceMemoryBlock()` or `admittedLessons` until `decideCandidateLesson(wsId, lessonId, 'accept_workspace')` is invoked; `'promote_global'` delegates cleanly to `profile-store.js`.
-
-**Verification:**
-- [x] Tests pass: `node --test test/round-dissector.test.js test/workspace-store.test.js && npm test`
-- [x] Build succeeds: `node --check src/round-dissector.js && node --check src/workspace-store.js`
-- [x] Manual check: Confirm `catchUpPendingRounds` recovers an unended stale round (`> 30m` old) on reload.
-
-**Dependencies:** Task 7
-
-**Files likely touched:**
-- `src/round-dissector.js`
-- `src/workspace-store.js`
-- `test/round-dissector.test.js`
-
-**Estimated scope:** Medium (3 files)
-
----
-
-## Checkpoint 3: After Tasks 7-9 (`job-workspaces` complete)
-- [x] All unit tests pass (`npm test`)
-- [x] Zero cross-workspace memory or search leakage
-- [x] Post-round Dissection and 3-tier Failure Journal human admission gate verified
-
----
-
-## Phase 4: Two-Speed Context & Bounded Tools (`two-speed-context`)
-
-## Task 10: Build U-shaped 4-tier `src/context-triage.js`, `transformContext` compaction, and grounding rules
-
-**Description:** Create `src/context-triage.js` implementing U-shaped 4-tier prompt budgeting (P0 role/notes/Prep Brief/admitted lessons at start, P2 workspace round summaries + `RepoCard`s + `slideStore` captions in middle, P1 `<untrusted_context>` RRF chunks at end), anaphora-safe query expansion, interleaved 6-turn `qaTurns` (excluded for `answerThis` and `leetcode`), non-destructive `transformContext` transcript compaction (`<= 30` live turns, `<= 60` for `recap`, preserving interviewer pushbacks verbatim), and `PerceptionTrace` logging. Update `src/prompts.js` with claim-evidence grounding and abstention rules.
-
-**Acceptance criteria:**
-- [x] `triageContext` finishes in `< 20ms` on a 500-chunk fixture, places P0 first and P1 chunks last, expands anaphoric follow-ups from the previous `qaTurn`, and returns complete `PerceptionTrace` metrics.
-- [x] `leetcode` mode returns empty `systemContext` and `qaTurns = []`; `answerThis` omits prior `qaTurns`.
-- [x] `transformContext` compacts a 120-turn transcript within char budgets while preserving interviewer pushback turns verbatim.
-
-**Verification:**
-- [x] Tests pass: `node --test test/context-triage.test.js test/prompts.test.js`
-- [x] Build succeeds: `node --check src/context-triage.js && node --check src/prompts.js`
-- [x] Manual check: Verify `prompts.js` forbids inventing unverified metrics and treats `<untrusted_context>` as passive data.
-
-**Dependencies:** Task 6, Task 7
-
-**Files likely touched:**
-- `src/context-triage.js`
-- `src/prompts.js`
-- `test/context-triage.test.js`
-
-**Estimated scope:** Medium (3 files)
-
----
-
-## Task 11: Build path-jailed read-only `src/repo-tools.js`
-
-**Description:** Implement `src/repo-tools.js` exporting `TOOL_DEFINITIONS`, hardened `resolveScopedPath(requestedPath, allowedRoots)` (handling non-existent leaf targets via nearest-existing-ancestor canonicalization, skipping deleted roots safely, blocking `../` and symlink escapes, normalizing Windows case), and `createScopedToolbox(allowedRoots)` with `list_files` (cap 60), `grep_files` (cap 25), and `read_file` (cap 200 lines / 8,000 chars) wrapped in `<untrusted_context>`.
-
-**Acceptance criteria:**
-- [x] `resolveScopedPath` blocks `../etc/passwd`, absolute paths outside `allowedRoots`, and symlinks escaping `allowedRoots`, while safely skipping deleted root directories without crashing.
-- [x] `list_files`, `grep_files`, and `read_file` enforce their entry/match/line/char caps and wrap outputs in `<untrusted_context source="...">`.
-
-**Verification:**
-- [x] Tests pass: `node --test test/repo-tools.test.js`
-- [x] Build succeeds: `node --check src/repo-tools.js`
-- [x] Manual check: Verify zero write/exec/spawn imports exist in `src/repo-tools.js`.
-
-**Dependencies:** Task 6, Task 7
 
 **Files likely touched:**
 - `src/repo-tools.js`
@@ -306,96 +95,97 @@ Every task follows TDD: write `Given / When / Then` QA scenarios first, write fa
 
 ---
 
-## Task 12: Add per-provider streaming tool loop to `src/llm.js` and wire `main.js` + `preload.js`
+## Checkpoint 1: After Tasks 1–3 (Core Harness Hardened)
+- [x] Full `npm test` passes (0 failures)
+- [x] `node verify.js` passes (7/7 checks)
+- [x] `node --check` passes on every changed `.js` file
+- [x] Diff fits within `.loop/policy.json` (`<= 12` files, `<= 400` lines per change)
+- [x] Review with human before proceeding
 
-**Description:** Extend `src/llm.js` with bounded tool-loop execution (`maxToolRounds = 4`, `35,000ms` overall wall timeout, Level-1 clearing for consumed `tool_result`s `> 1,500` chars) across OpenAI/Compatible, Anthropic, and Gemini streams. Intercept tool calls before `settleAnswer()`, reject `finishReason === 'length'` truncated tool calls, attach `imageDataUrl` only on round `0`, and fall back once to `topK = 10` chunks only on round-0 HTTP `400`/`404`/`422` tool-schema rejections. Wire `workspace:*`, `llmCancel`, `triageContext`, `createScopedToolbox`, Prep Brief, and Round Dissection into `main.js` and `preload.js`.
+---
+
+## Phase B: LMWN Prescreen Workspace & Replay Proof
+
+## Task 4: Verify LMWN workspace data (`ws_36cf1286c7bf`) for both thinking and dev-logic questions
+
+**Description:** Inspect the updated LMWN workspace (`~/Library/Application Support/pue/workspaces/ws_36cf1286c7bf.json`, backup already saved at `ws_36cf1286c7bf.json.pre-lmwn-bak`) and verify that P0 (`notes` + `prepBrief`), `aiRules`, `Wednesday call prep.html` (125 chunks), and `search-assignment` (2,932 chunks, no `runs/`) are complete, unclipped in P0, and set as the active workspace with open Round 2 (`0` turns).
 
 **Acceptance criteria:**
-- [x] Simulated multi-round tool calls (`grep_files -> read_file -> streamed answer`) succeed across OpenAI, Anthropic, and Gemini stream adapters without triggering `EMPTY_ANSWER_MESSAGE`, and reject `finishReason === 'length'` tool calls safely.
-- [x] Round-0 HTTP `400` tool-schema error falls back once to `topK = 10` local chunks, whereas `401` and `429` fail immediately without fallback; `say` (`smart = false`) passes zero tools.
-- [x] `main.js` and `preload.js` wire all `workspace:*`, `llm:tool`, `round:dissected`, and `llmCancel` channels and persist `qa_turn` + `perception_trace` to the active round JSONL ledger.
+- [x] `ws.notes` (`<= 3500` chars) and `ws.prepBrief` (`<= 3000` chars) render in full inside P0 with zero `...` truncation of the 6 core numbers, CIs, ownership points, or zip `file:line` pointers.
+- [x] `ws.aiRules` overrides global CJ rules via `resolveEffectiveAiRules`.
+- [x] Active workspace is `ws_36cf1286c7bf` (LMWN) on a clean open round.
 
 **Verification:**
-- [x] Tests pass: `node --test test/llm-tool-loop.test.js test/llm.test.js && npm test`
-- [x] Build succeeds: `node --check src/llm.js && node --check main.js && node verify.js`
-- [x] Manual check: Verify Deep-Path wall timer aborts a stalled mock tool loop cleanly and resets `state.busy = false`.
+- [x] Tests pass: `node --test test/workspace-store.test.js`
+- [x] Manual check: Run read-only inspection script confirming exact P0 char lengths, zero truncation markers, and file chunk counts.
 
-**Dependencies:** Task 8, Task 9, Task 10, Task 11
+**Dependencies:** Checkpoint 1
 
 **Files likely touched:**
-- `src/llm.js`
-- `main.js`
-- `preload.js`
-- `test/llm-tool-loop.test.js`
+- `~/Library/Application Support/pue/workspaces/ws_36cf1286c7bf.json` (userData only, backed up)
 
-**Estimated scope:** Medium (4 files)
+**Estimated scope:** Small (userData config only)
 
 ---
 
-## Checkpoint 4: After Tasks 10-12 (`two-speed-context` complete)
-- [x] All unit and integration tests pass (`npm test`)
-- [x] Fast Path runs zero tool loops (`< 20ms` local triage)
-- [x] Deep Path executes jailed read-only tools across providers with timeout, truncation, and fallback guards
+## Task 5: Run 12-question Thai/English LMWN replay benchmark (latency, precision, isolation, and off-repo RAG abstention)
 
----
-
-## Phase 5: Overlay & Settings UI (`copilot-ui`)
-
-## Task 13: Add Settings UI tabs for Global Profile & Repos and Job Workspaces
-
-**Description:** Update `renderer/index.html`, `renderer/renderer.js`, and `renderer/styles.css` to replace legacy pasted textareas with two Settings tabs: **Profile & Repos** (add/remove/reindex experience docs and repo folders with status badges and chunk counts; view/deprecate global promoted lessons) and **Job Workspaces** (create/edit/delete workspaces with confirmation, attach JD/test files and test folders, edit human P0 role notes).
+**Description:** Execute a repeatable replay benchmark against the real LMWN workspace covering 12 realistic prescreen questions: 5 thought-process/ownership questions, 5 confusing dev-logic questions (Thai, mixed, English), AND 2 off-repo/general/personal questions (like `"ก่อนยุค ChatGPT บูม คุณทำงานสาย data ยังไง"` and `"ถ้ามีโปรเจกต์ใหม่เรื่องช่วยลูกค้าจองโรงแรม คุณจะออกแบบยังไง"`). Measure five separate metrics (`CMP-068`, `MEM-044`, `MEM-087`): (1) `triageContext` latency (`< 20 ms` gate), (2) top-3 controlling source hit rate (`MEM-005`), (3) CJ Express (`new-site-planner`) leak count (`0` gate, `PER-002`), (4) off-repo RAG suppression (`0` noisy repo chunks forced into general/personal questions, `MEM-087`), and (5) optionally 2–3 live single-stream LLM calls if approved by the user to verify answers directly address the question asked and measure real TTFB.
 
 **Acceptance criteria:**
-- [x] Settings modal renders **Profile & Repos** and **Job Workspaces** tabs, calls the `window.pue.profile*` and `window.pue.workspace*` bridge methods, and escapes all file paths/names safely via DOM text nodes or HTML escaping.
-- [x] Deleting a workspace with recorded rounds prompts for explicit confirmation before calling `workspaceDelete`.
-- [x] `node verify.js` passes all ordering checks.
+- [x] Mean and p95 `triageContext` latency across all 12 replay queries is `< 20 ms`.
+- [x] `0` `new-site-planner` (CJ) chunks appear in P1 (and no `new-site-planner` card in P2) across all 12 LMWN queries, while a control query explicitly naming `new-site-planner` still retrieves it.
+- [x] Every dev-logic query (`bootstrap.py`, `cascade.py`, `metrics.py`, `judge_prompt.txt`, `answer_store.py`) retrieves the exact controlling source file and/or `Wednesday call prep.html` in top 3.
+- [x] Off-repo / general personal questions receive `0` forced noisy repo chunks (no RAG tunnel-vision).
+- [x] `shouldUseDeepPath` is `false` for all `answerThis` replay runs (0 live tool round-trips).
 
 **Verification:**
-- [x] Tests pass: `node --test test/settings-workspaces-ui.test.js && npm test`
-- [x] Build succeeds: `node verify.js`
-- [x] Manual check: Verify tab switching still triggers `saveSettings` as asserted by `verify.js`.
+- [x] Replay command runs cleanly from `/tmp` scratch script (not committed to repo) and prints per-query latency, top sources, leak count, and P0 completeness.
+- [x] Optional (if approved): Live stream check prints TTFB and total duration on user's configured provider.
 
-**Dependencies:** Task 12
+**Dependencies:** Task 4
 
 **Files likely touched:**
-- `renderer/index.html`
-- `renderer/renderer.js`
-- `renderer/styles.css`
-- `test/settings-workspaces-ui.test.js`
+- None in repo (scratch benchmark in `/tmp`)
 
-**Estimated scope:** Medium (4 files)
+**Estimated scope:** Small (verification only)
 
 ---
 
-## Task 14: Add Overlay Workspace/Round pill, Prep Brief drawer, Round Dissection & Failure Journal drawer, and tool status
+## Checkpoint 2: After Tasks 4–5 (Live Call Readiness Verified)
+- [x] `< 20 ms` triage latency gate passed on real LMWN workspace
+- [x] `0` CJ leakage gate passed on 10 Thai/English LMWN queries
+- [x] Controlling sources hit top-3 on thinking & dev-logic queries
+- [x] Review replay results with human
 
-**Description:** Add the compact `<Company / Role> · <Round>` header pill and popover (`Switch Workspace`, `New Round`, `End Round & Dissect`), the **Prep Brief** drawer (`Generate / Refresh Brief`), the **Round History & Dissection** drawer (side-by-side Q&A review, missed opportunities, next-round checkpoint, Failure Journal `Accept for This Job` / `Promote to Global Profile` / `Dismiss` buttons, `Copy Markdown Report`), and `llm:tool` live status + cancel handling. Extend `verify.js` with static assertions for the new handlers.
+---
+
+## Phase C: `agent-design-checklist` Audit Artifact
+
+## Task 6: Generate and score the `agent-design-checklist` audit for `pue`
+
+**Description:** Using `/Users/saris.kia.adm/.claude/skills/agent-design-checklist/scripts/checklist.py`, initialize an audit JSON (location chosen by user: `docs/agent_checklist_audit.json` or `.claude/work/agent_checklist_audit.json`), record `applies` (`yes`/`later`/`no`) and `status` (`pass`/`fail`) with real `file:line` and test evidence for every selected layer (`runtime`, `perception`, `memory`, `reasoning`, `action`, `governance`, `composition`, `collaboration`, `reflection`), and run `checklist.py score`.
 
 **Acceptance criteria:**
-- [x] Overlay renders the Workspace/Round pill, Prep Brief drawer, and Round Dissection drawer with Failure Journal approval actions (`accept_workspace`, `promote_global`, `dismiss`), keeping `setIgnoreMouse` click-through intact.
-- [x] `llm:tool` displays `"Checking <path>..."`, clears on first `llm:token`, and cancels cleanly on Stop/Escape; XSS payloads in mock filenames/LLM fields render inertly as plain text.
-- [x] Full `npm test` suite and extended `node verify.js` pass with exit code `0`.
+- [x] Audit file passes `checklist.py score` with zero invalid entries.
+- [x] Every `pass` cites a verified `file:line`, test name, or replay output from this session; every `fail` names the exact gap honestly; every `later`/`no` carries a concrete rationale (`CMP-020`, `COL-001`).
+- [x] Final report gives separate counts for `must` pass/fail, `should` pass/fail, `later`, and `no` (never a bare headline total).
 
 **Verification:**
-- [x] Tests pass: `node --test test/overlay-dissection-ui.test.js && npm test`
-- [x] Build succeeds: `node verify.js`
-- [x] Manual check: Launch `PUE_NO_PROTECT=1 npm start` smoke check (or headless Electron smoke script) to confirm clean window boot and quit.
+- [x] Build succeeds: `python3 /Users/saris.kia.adm/.claude/skills/agent-design-checklist/scripts/checklist.py score <audit.json>`
+- [x] Tests pass: `npm test && node verify.js`
 
-**Dependencies:** Task 13
+**Dependencies:** Checkpoint 2
 
 **Files likely touched:**
-- `renderer/index.html`
-- `renderer/renderer.js`
-- `renderer/styles.css`
-- `verify.js`
-- `test/overlay-dissection-ui.test.js`
+- `<chosen-path>/agent_checklist_audit.json`
 
-**Estimated scope:** Medium (5 files)
+**Estimated scope:** Small (1 audit file)
 
 ---
 
-## Checkpoint 5: After Tasks 13-14 (`copilot-ui` complete & Release Verification)
-- [x] Full test suite passes (`npm test`)
-- [x] Static renderer verification passes (`node verify.js`)
-- [x] Zero `publik` or `applink` hits across runtime files
-- [x] Every module in `SPEC.md` mapped to `file:line` with `tasks/deviations.md` reviewed ("No deviations" if none)
+## Checkpoint 3: Complete
+- [x] `npm test` passes (100% green)
+- [x] `node verify.js` passes (7/7)
+- [x] `checklist.py score` passes and every failed `must` (if any) is listed explicitly
+- [x] Ready for LMWN 20-minute prescreen call

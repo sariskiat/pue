@@ -1,0 +1,4952 @@
+{
+ "ACT-001": {
+  "applies": "yes",
+  "status": "pass",
+  "evidence": "src/prep-brief.js & src/repo-tools.js (wraps all chunks/tool output in <untrusted_context> escaping closing tags); test/review-hardening.test.js",
+  "note": ""
+ },
+ "ACT-002": {
+  "applies": "yes",
+  "status": "pass",
+  "evidence": "src/llm.js:settleAnswer + test/empty-answers.test.js (checks stream stopKind, refusalFilter, non-empty text rather than blind status)",
+  "note": ""
+ },
+ "ACT-003": {
+  "applies": "yes",
+  "status": "pass",
+  "evidence": "src/workspace-store.js & src/round-dissector.js (dissection lessons require human approval before entering prompts)",
+  "note": ""
+ },
+ "ACT-004": {
+  "applies": "yes",
+  "status": "pass",
+  "evidence": "src/repo-tools.js:284-295 (resolveScopedPath + hasForbiddenPathSegment + file size cap rechecked beyond JSON schema)",
+  "note": ""
+ },
+ "ACT-005": {
+  "applies": "yes",
+  "status": "pass",
+  "evidence": "src/context-triage.js -> src/llm.js -> settleAnswer -> workspace-store.appendRoundEvent (each stage validates before passing downstream)",
+  "note": ""
+ },
+ "ACT-006": {
+  "applies": "yes",
+  "status": "pass",
+  "evidence": "src/llm.js:1383-1435 (after maxToolRounds or round-0 error exhaustion, stops or runs explicit fallback, never passes rejected tool call)",
+  "note": ""
+ },
+ "ACT-007": {
+  "applies": "no",
+  "status": "not_checked",
+  "evidence": "",
+  "note": "pue uses a single streaming/tool-loop assistant rather than a multi-stage prompt chain."
+ },
+ "ACT-008": {
+  "applies": "yes",
+  "status": "pass",
+  "evidence": "src/repo-tools.js:343-385 (runtime owns exact 3-tool dispatch switch: list_files, grep_files, read_file)",
+  "note": ""
+ },
+ "ACT-009": {
+  "applies": "yes",
+  "status": "pass",
+  "evidence": "src/repo-tools.js (TrustedValue rootName -> canonical allowedRoots lookup; model never supplies raw root paths); test/repo-tools.test.js",
+  "note": ""
+ },
+ "ACT-010": {
+  "applies": "yes",
+  "status": "pass",
+  "evidence": "src/repo-tools.js:284-294 (resolveScopedPath + hasForbiddenPathSegment rechecked at execution time); test/review-hardening.test.js",
+  "note": ""
+ },
+ "ACT-011": {
+  "applies": "yes",
+  "status": "pass",
+  "evidence": "src/repo-tools.js (zero shell/write/network handlers reachable from model)",
+  "note": ""
+ },
+ "ACT-012": {
+  "applies": "yes",
+  "status": "pass",
+  "evidence": "src/repo-tools.js & preload.js (static tool allowlist & IPC channel allowlist); test/byok-boot-wiring.test.js",
+  "note": ""
+ },
+ "ACT-013": {
+  "applies": "yes",
+  "status": "pass",
+  "evidence": "main.js:1075-1088 (qa_turn recorded and llm:done emitted only after non-empty settled stream completes)",
+  "note": ""
+ },
+ "ACT-014": {
+  "applies": "yes",
+  "status": "pass",
+  "evidence": "src/llm.js:settleAnswer & main.js:1100 (empty/refused/timed-out streams throw error and emit llm:error, never stored as valid qa_turn)",
+  "note": ""
+ },
+ "ACT-015": {
+  "applies": "yes",
+  "status": "pass",
+  "evidence": "SPEC-two-speed-context.md §4 & src/repo-tools.js (documents in-process read-only path-jailed FS reader, not an OS container sandbox)",
+  "note": ""
+ },
+ "ACT-016": {
+  "applies": "yes",
+  "status": "pass",
+  "evidence": "src/llm.js:settleAnswer (missing stop_reason / aborted stream yields incomplete/error, never accepted as clean)",
+  "note": ""
+ },
+ "ACT-017": {
+  "applies": "yes",
+  "status": "pass",
+  "evidence": "src/repo-tools.js:295 (reads real fs.promises.stat + fs.promises.readFile from disk, not cached flags)",
+  "note": ""
+ },
+ "ACT-018": {
+  "applies": "no",
+  "status": "not_checked",
+  "evidence": "",
+  "note": "All copilot tools are strictly read-only (list_files, grep_files, read_file); no model-triggered state-changing writes exist."
+ },
+ "ACT-019": {
+  "applies": "yes",
+  "status": "pass",
+  "evidence": "src/repo-tools.js:requireStrictInt (rejects Boolean/non-finite args on maxEntries/maxMatches/startLine/endLine); test/repo-tools.test.js",
+  "note": ""
+ },
+ "ACT-020": {
+  "applies": "yes",
+  "status": "pass",
+  "evidence": "src/llm.js:1412-1430 (round-0 HTTP 400/404/422 tool-schema fallback explicitly uses fallbackSystem/fallbackTurns with tools=[])",
+  "note": ""
+ },
+ "ACT-021": {
+  "applies": "no",
+  "status": "not_checked",
+  "evidence": "",
+  "note": "No external write tools exist; read-only lookups have no side effects."
+ },
+ "ACT-022": {
+  "applies": "no",
+  "status": "not_checked",
+  "evidence": "",
+  "note": "No external write idempotency tokens; all copilot tools are strictly read-only."
+ },
+ "ACT-023": {
+  "applies": "no",
+  "status": "not_checked",
+  "evidence": "",
+  "note": "No persisted multi-step task planner; live copilot runs single-turn Q&A."
+ },
+ "ACT-024": {
+  "applies": "no",
+  "status": "not_checked",
+  "evidence": "",
+  "note": "No external write tools exist in pue."
+ },
+ "ACT-025": {
+  "applies": "yes",
+  "status": "pass",
+  "evidence": "src/repo-indexer.js:365-385 & test/context-triage.test.js (relevance gate verifies retrieved chunks match the question before entering prompt)",
+  "note": ""
+ },
+ "ACT-026": {
+  "applies": "no",
+  "status": "not_checked",
+  "evidence": "",
+  "note": "Tools are fixed 3 read-only handlers in src/repo-tools.js, not dynamic guarded write tool plugins."
+ },
+ "ACT-027": {
+  "applies": "no",
+  "status": "not_checked",
+  "evidence": "",
+  "note": "Static 3-tool registry in src/repo-tools.js; no dynamic plugin registration at startup."
+ },
+ "ACT-028": {
+  "applies": "no",
+  "status": "not_checked",
+  "evidence": "",
+  "note": "No dynamic capability router; fixed 3 read-only tools scoped by allowedRoots."
+ },
+ "ACT-029": {
+  "applies": "no",
+  "status": "not_checked",
+  "evidence": "",
+  "note": "No dynamic capability router; fixed 3 read-only tools."
+ },
+ "ACT-030": {
+  "applies": "no",
+  "status": "not_checked",
+  "evidence": "",
+  "note": "No versioned capability catalog router in pue."
+ },
+ "ACT-031": {
+  "applies": "no",
+  "status": "not_checked",
+  "evidence": "",
+  "note": "No model-triggered store writes during Q&A; tools are read-only."
+ },
+ "ACT-032": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "ACT-033": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "ACT-034": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "ACT-035": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "ACT-036": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "ACT-037": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "ACT-038": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "ACT-039": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "ACT-040": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "ACT-041": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "ACT-042": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "ACT-043": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "ACT-044": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "ACT-045": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "ACT-046": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "ACT-047": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "ACT-048": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "ACT-049": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "ACT-050": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "ACT-051": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "ACT-052": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "ACT-053": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "ACT-054": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "ACT-055": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "ACT-056": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "ACT-057": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "ACT-058": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "ACT-059": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "ACT-060": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "ACT-061": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "ACT-062": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "ACT-063": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "ACT-064": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "ACT-065": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "ACT-066": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "ACT-067": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "ACT-068": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "ACT-069": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "ACT-070": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "ACT-071": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "ACT-072": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "ACT-073": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "ACT-074": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "ACT-075": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "ACT-076": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "ACT-077": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "ACT-078": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "ACT-079": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "ACT-080": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "ACT-081": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "ACT-082": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "ACT-083": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "ACT-084": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "ACT-085": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "ACT-086": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "ACT-087": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "ACT-088": {
+  "applies": "yes",
+  "status": "pass",
+  "evidence": "src/repo-tools.js:284-294 (resolveScopedPath & forbidden-path check run synchronously before any fs read)",
+  "note": ""
+ },
+ "ACT-089": {
+  "applies": "no",
+  "status": "not_checked",
+  "evidence": "",
+  "note": "No persisted multi-step task planner."
+ },
+ "ACT-090": {
+  "applies": "no",
+  "status": "not_checked",
+  "evidence": "",
+  "note": "No external write commits to reconcile."
+ },
+ "ACT-091": {
+  "applies": "no",
+  "status": "not_checked",
+  "evidence": "",
+  "note": "No DAG plan executor in pue."
+ },
+ "ACT-092": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "ACT-093": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "ACT-094": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "ACT-095": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "ACT-096": {
+  "applies": "no",
+  "status": "not_checked",
+  "evidence": "",
+  "note": "No state-changing tool calls reserving commit identities."
+ },
+ "ACT-097": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "ACT-098": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "ACT-099": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "ACT-100": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "ACT-101": {
+  "applies": "no",
+  "status": "not_checked",
+  "evidence": "",
+  "note": "No post-effect write compensation path; all tools are read-only."
+ },
+ "ACT-102": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "ACT-103": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "ACT-104": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "ACT-105": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "ACT-106": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "ACT-107": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "ACT-108": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "ACT-109": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "ACT-110": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "ACT-111": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "CMP-001": {
+  "applies": "yes",
+  "status": "pass",
+  "evidence": "renderer/renderer.js:315-355 & 640-655 (exact committed STT text passes programmatically via Hold: Them settle gate without truncation); test/interviewer-hold.test.js",
+  "note": ""
+ },
+ "CMP-002": {
+  "applies": "yes",
+  "status": "pass",
+  "evidence": "src/workspace-store.js & src/profile-store.js (versioned JSON/JSONL stores with explicit owner & 0600 atomic writes)",
+  "note": ""
+ },
+ "CMP-003": {
+  "applies": "yes",
+  "status": "pass",
+  "evidence": "test/interviewer-hold.test.js, test/llm-tool-loop.test.js & live replay (verified externally, not by model self-report)",
+  "note": ""
+ },
+ "CMP-004": {
+  "applies": "yes",
+  "status": "pass",
+  "evidence": "src/llm.js (empty/aborted/timed-out streams surface explicit error, never silent success); test/ask-failures.test.js, test/empty-answers.test.js",
+  "note": ""
+ },
+ "CMP-005": {
+  "applies": "yes",
+  "status": "pass",
+  "evidence": "src/repo-tools.js:284-295 (canonical realpath + root jail + strict int check enforced independently of JSON schema)",
+  "note": ""
+ },
+ "CMP-006": {
+  "applies": "yes",
+  "status": "pass",
+  "evidence": "renderer/renderer.js:338 (saves previous #input to questionHistory undo stack before clearing on Hold: Them press) & ws_36cf1286c7bf.json.pre-lmwn-bak backup before userData update",
+  "note": ""
+ },
+ "CMP-007": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "CMP-008": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "CMP-009": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "CMP-010": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "CMP-011": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "CMP-012": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "CMP-013": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "CMP-014": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "CMP-015": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "CMP-016": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "CMP-017": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "CMP-018": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "CMP-019": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "CMP-020": {
+  "applies": "yes",
+  "status": "pass",
+  "evidence": "Measured baseline before changes (19s median live latency, 452.8ms triage, 3 CJ leaks, RAG tunnel-vision in rnd_caa97f55da8a.jsonl); tasks/plan.md section 1",
+  "note": ""
+ },
+ "CMP-021": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "CMP-022": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "CMP-023": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "CMP-024": {
+  "applies": "yes",
+  "status": "pass",
+  "evidence": "Every added mechanism resolved a measured baseline deficit and passed 412/412 tests + 12-query replay + 3 live gpt-4.1 calls",
+  "note": ""
+ },
+ "CMP-025": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "CMP-026": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "CMP-027": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "CMP-028": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "CMP-029": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "CMP-030": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "CMP-031": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "CMP-032": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "CMP-033": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "CMP-034": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "CMP-035": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "CMP-036": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "CMP-037": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "CMP-038": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "CMP-039": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "CMP-040": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "CMP-041": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "CMP-042": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "CMP-043": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "CMP-044": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "CMP-045": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "CMP-046": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "CMP-047": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "CMP-048": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "CMP-049": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "CMP-050": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "CMP-051": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "CMP-052": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "CMP-053": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "CMP-054": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "CMP-055": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "CMP-056": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "CMP-057": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "CMP-058": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "CMP-059": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "CMP-060": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "CMP-061": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "CMP-062": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "CMP-063": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "CMP-064": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "CMP-065": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "CMP-066": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "CMP-067": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "CMP-068": {
+  "applies": "yes",
+  "status": "pass",
+  "evidence": "Task 5 replay tracks triage latency (5.66ms), live TTFB (0.73-1.30s), CJ leaks (0), off-repo noise (0), and answer fidelity separately",
+  "note": ""
+ },
+ "CMP-069": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "CMP-070": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "CMP-071": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "CMP-072": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "CMP-073": {
+  "applies": "yes",
+  "status": "pass",
+  "evidence": "Set <20ms local triage & single-stream live-voice gates before choosing architecture; achieved 5.66ms mean / 11.31ms p95 triage and 0.73-1.30s TTFB",
+  "note": ""
+ },
+ "CMP-074": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "CMP-075": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "CMP-076": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "CMP-077": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "CMP-078": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "CMP-079": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "CMP-080": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "CMP-081": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "CMP-082": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "CMP-083": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "CMP-084": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "CMP-085": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "CMP-086": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "CMP-087": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "CMP-088": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "CMP-089": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "CMP-090": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "CMP-091": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "CMP-092": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "CMP-093": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "COL-001": {
+  "applies": "yes",
+  "status": "pass",
+  "evidence": "Single-agent streaming copilot meets <4s live-voice gate without adding multi-agent latency hops (tasks/plan.md section 2)",
+  "note": ""
+ },
+ "COL-002": {
+  "applies": "no",
+  "status": "not_checked",
+  "evidence": "",
+  "note": "Single-agent architecture; no second runtime agent exists (per COL-001)."
+ },
+ "COL-003": {
+  "applies": "no",
+  "status": "not_checked",
+  "evidence": "",
+  "note": "No A2A multi-agent protocol in pue."
+ },
+ "COL-004": {
+  "applies": "no",
+  "status": "not_checked",
+  "evidence": "",
+  "note": "No inter-agent task handoff in pue."
+ },
+ "COL-005": {
+  "applies": "no",
+  "status": "not_checked",
+  "evidence": "",
+  "note": "No runtime fan-out dispatcher in pue."
+ },
+ "COL-006": {
+  "applies": "no",
+  "status": "not_checked",
+  "evidence": "",
+  "note": "No runtime multi-agent review loop in pue."
+ },
+ "COL-007": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "COL-008": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "COL-009": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "COL-010": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "COL-011": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "COL-012": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "COL-013": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "COL-014": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "COL-015": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "COL-016": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "COL-017": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "COL-018": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "COL-019": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "COL-020": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "COL-021": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "COL-022": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "COL-023": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "COL-024": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "COL-025": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "COL-026": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "COL-027": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "COL-028": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "COL-029": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "COL-030": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "COL-031": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "COL-032": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "COL-033": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "COL-034": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "COL-035": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "COL-036": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "COL-037": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "COL-038": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "COL-039": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "COL-040": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "COL-041": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "COL-042": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "COL-043": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "COL-044": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "COL-045": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "COL-046": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "COL-047": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "COL-048": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "COL-049": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "COL-050": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "COL-051": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "COL-052": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "COL-053": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "COL-054": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "COL-055": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "COL-056": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "COL-057": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "COL-058": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "COL-059": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "COL-060": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "COL-061": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "COL-062": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "COL-063": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "COL-064": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "COL-065": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "COL-066": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "COL-067": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "COL-068": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "COL-069": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "COL-070": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "COL-071": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "COL-072": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "COL-073": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "COL-074": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "COL-075": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "COL-076": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "COL-077": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "COL-078": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "COL-079": {
+  "applies": "no",
+  "status": "not_checked",
+  "evidence": "",
+  "note": "No adversarial multi-agent review loop in pue runtime."
+ },
+ "COL-080": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "COL-081": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "COL-082": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "GOV-001": {
+  "applies": "yes",
+  "status": "pass",
+  "evidence": "main.js:978-1085 (round JSONL logs perception_trace with selected + dropped chunks, tool_call, tool_result, qa_turn)",
+  "note": ""
+ },
+ "GOV-002": {
+  "applies": "yes",
+  "status": "pass",
+  "evidence": "src/repo-tools.js (strictly read-only list_files, grep_files, read_file jailed by resolveScopedPath)",
+  "note": ""
+ },
+ "GOV-003": {
+  "applies": "yes",
+  "status": "pass",
+  "evidence": "src/repo-tools.js:284-294 & src/context-triage.js:244 (runtime enforces root jail & workspace scope without widening)",
+  "note": ""
+ },
+ "GOV-004": {
+  "applies": "yes",
+  "status": "pass",
+  "evidence": "src/repo-tools.js & src/llm.js (model cannot modify allowedRoots, maxToolRounds, deepTimeoutMs, or settleAnswer)",
+  "note": ""
+ },
+ "GOV-005": {
+  "applies": "no",
+  "status": "not_checked",
+  "evidence": "",
+  "note": "Static 3 read-only tools in src/repo-tools.js; no dynamic effect-class plugin contract registry."
+ },
+ "GOV-006": {
+  "applies": "yes",
+  "status": "pass",
+  "evidence": "Read-only repo-tools cannot write tests, rubric, or thresholds on disk.",
+  "note": ""
+ },
+ "GOV-007": {
+  "applies": "yes",
+  "status": "pass",
+  "evidence": "Read-only repo-tools have zero write/delete/shell capability (SPEC.md §8).",
+  "note": ""
+ },
+ "GOV-008": {
+  "applies": "yes",
+  "status": "pass",
+  "evidence": "Offline replay evaluation suite lives outside active runtime prompt and workspace write paths.",
+  "note": ""
+ },
+ "GOV-009": {
+  "applies": "no",
+  "status": "not_checked",
+  "evidence": "",
+  "note": "No automated model/prompt promotion pipeline inside pue runtime."
+ },
+ "GOV-010": {
+  "applies": "no",
+  "status": "not_checked",
+  "evidence": "",
+  "note": "No automated release-gate pipeline inside pue runtime."
+ },
+ "GOV-011": {
+  "applies": "yes",
+  "status": "pass",
+  "evidence": "src/repo-tools.js:284-295 (checks tool name, strict int args, resolveScopedPath, forbidden segments, and size cap on every call)",
+  "note": ""
+ },
+ "GOV-012": {
+  "applies": "yes",
+  "status": "pass",
+  "evidence": "main.js:1039-1064 (logs tool_call args, tool_result summary, durationMs, isError in per-round JSONL)",
+  "note": ""
+ },
+ "GOV-013": {
+  "applies": "yes",
+  "status": "pass",
+  "evidence": "main.js:978-1085 (audit trail uses structured perception_trace/tool_call/tool_result/qa_turn events, never provider hidden reasoning)",
+  "note": ""
+ },
+ "GOV-014": {
+  "applies": "yes",
+  "status": "pass",
+  "evidence": "src/repo-tools.js (MAX_LIST_ENTRIES=60, MAX_GREP_MATCHES=25, MAX_READ_LINES=200, MAX_READ_CHARS=8000, MAX_GREP_FILE_BYTES=256KB)",
+  "note": ""
+ },
+ "GOV-015": {
+  "applies": "yes",
+  "status": "pass",
+  "evidence": "src/repo-tools.js:287 (hasForbiddenPathSegment & sensitive file deny list evaluated before reading any allowed root file)",
+  "note": ""
+ },
+ "GOV-016": {
+  "applies": "yes",
+  "status": "pass",
+  "evidence": "All 3 tools are read-only with per-call path & byte-size enforcement; sensitive files denied regardless of tool name.",
+  "note": ""
+ },
+ "GOV-017": {
+  "applies": "no",
+  "status": "not_checked",
+  "evidence": "",
+  "note": "No independent external policy gateway process; single local desktop app with read-only tools."
+ },
+ "GOV-018": {
+  "applies": "yes",
+  "status": "pass",
+  "evidence": "src/repo-tools.js:284-305 (verifies canonical realpath, regular file stat, size <= 256KB, and non-binary buffer before read)",
+  "note": ""
+ },
+ "GOV-019": {
+  "applies": "yes",
+  "status": "pass",
+  "evidence": "src/repo-tools.js:284-305 (inspects relPath, canonical realpath, symlinks, file size, and binary bytes, not only tool name)",
+  "note": ""
+ },
+ "GOV-020": {
+  "applies": "yes",
+  "status": "fail",
+  "evidence": "src/llm.js enforces wall timeout (18s/35s) and inactivity timeout (25s) in JS, but desktop Electron process does not run OS-level network/memory cgroup sandboxing around tool execution.",
+  "note": ""
+ },
+ "GOV-021": {
+  "applies": "yes",
+  "status": "fail",
+  "evidence": "src/llm.js + main.js now log per-call inputTokens/outputTokens/cachedInputTokens in qa_turn.usage, but do not yet reconcile USD cost estimates against provider billing.",
+  "note": ""
+ },
+ "GOV-022": {
+  "applies": "yes",
+  "status": "pass",
+  "evidence": "test/review-hardening.test.js (fault-isolation test verifies path-jail breach, prompt breakout escaping, and AbortSignal kill-switch stay independently contained)",
+  "note": ""
+ },
+ "GOV-023": {
+  "applies": "yes",
+  "status": "pass",
+  "evidence": "src/prep-brief.js & src/round-dissector.js (structured parsers validate LLM output before saving; failure lessons remain proposed)",
+  "note": ""
+ },
+ "GOV-024": {
+  "applies": "yes",
+  "status": "pass",
+  "evidence": "src/run-policy.js & src/repo-tools.js (hard constants MAX_READ_LINES, maxToolRounds, deepTimeoutMs cannot be changed by model output)",
+  "note": ""
+ },
+ "GOV-025": {
+  "applies": "yes",
+  "status": "pass",
+  "evidence": "All model tool execution routes solely through createScopedToolbox().executeTool in main.js:1051.",
+  "note": ""
+ },
+ "GOV-026": {
+  "applies": "yes",
+  "status": "pass",
+  "evidence": "main.js:978-1085 (ordered JSONL ledger per round records perception_trace, tool_call, tool_result, qa_turn)",
+  "note": ""
+ },
+ "GOV-027": {
+  "applies": "yes",
+  "status": "pass",
+  "evidence": "main.js:1039-1085 (ledger records observed tool args, durationMs, isError, citedSources)",
+  "note": ""
+ },
+ "GOV-028": {
+  "applies": "yes",
+  "status": "pass",
+  "evidence": "main.js:955-967 & src/repo-tools.js (allowedRootEntries derived from trusted workspaceStore/profileStore state at run time)",
+  "note": ""
+ },
+ "GOV-029": {
+  "applies": "no",
+  "status": "not_checked",
+  "evidence": "",
+  "note": "No policy rules depend on earlier side-effecting actions within a turn."
+ },
+ "GOV-030": {
+  "applies": "yes",
+  "status": "pass",
+  "evidence": "src/repo-tools.js (isSensitiveFileName & out-of-root path denies are unconditional and cannot be waived)",
+  "note": ""
+ },
+ "GOV-031": {
+  "applies": "no",
+  "status": "not_checked",
+  "evidence": "",
+  "note": "No dynamic trust-level approval loop for read-only local file lookups."
+ },
+ "GOV-032": {
+  "applies": "yes",
+  "status": "pass",
+  "evidence": "main.js:1010 (activeFeatureAbort / llm:cancel halts in-flight stream & tool loop immediately); test/ask-failures.test.js",
+  "note": ""
+ },
+ "GOV-033": {
+  "applies": "no",
+  "status": "not_checked",
+  "evidence": "",
+  "note": "No costly/hard-to-reverse write tools exist in pue."
+ },
+ "GOV-034": {
+  "applies": "no",
+  "status": "not_checked",
+  "evidence": "",
+  "note": "No automatic code-repair loop in pue."
+ },
+ "GOV-035": {
+  "applies": "no",
+  "status": "not_checked",
+  "evidence": "",
+  "note": "No automatic code-repair loop in pue."
+ },
+ "GOV-036": {
+  "applies": "no",
+  "status": "not_checked",
+  "evidence": "",
+  "note": "No automatic recovery loop proposing config changes."
+ },
+ "GOV-037": {
+  "applies": "no",
+  "status": "not_checked",
+  "evidence": "",
+  "note": "No automatic code-repair loop in pue."
+ },
+ "GOV-038": {
+  "applies": "no",
+  "status": "not_checked",
+  "evidence": "",
+  "note": "No automatic code-repair loop in pue."
+ },
+ "GOV-039": {
+  "applies": "no",
+  "status": "not_checked",
+  "evidence": "",
+  "note": "No automatic code-repair loop in pue."
+ },
+ "GOV-040": {
+  "applies": "no",
+  "status": "not_checked",
+  "evidence": "",
+  "note": "No automatic code-repair loop in pue."
+ },
+ "GOV-041": {
+  "applies": "yes",
+  "status": "pass",
+  "evidence": "src/round-dissector.js & src/workspace-store.js (dissection proposes lessons only; human promotes); test/round-dissector.test.js",
+  "note": ""
+ },
+ "GOV-042": {
+  "applies": "no",
+  "status": "not_checked",
+  "evidence": "",
+  "note": "Lesson deprecation exists in profile-store/workspace-store; no multi-tenant capability registry."
+ },
+ "GOV-043": {
+  "applies": "no",
+  "status": "not_checked",
+  "evidence": "",
+  "note": "No protected production capability withdrawal registry."
+ },
+ "GOV-044": {
+  "applies": "no",
+  "status": "not_checked",
+  "evidence": "",
+  "note": "Admitted lessons are prompt guidance text only and cannot invoke tools."
+ },
+ "GOV-045": {
+  "applies": "yes",
+  "status": "pass",
+  "evidence": "src/context-triage.js:190 (replayed lessons are plain text bullets in P0; cannot authorize tools, rewrite policy, or bypass resolveScopedPath)",
+  "note": ""
+ },
+ "GOV-046": {
+  "applies": "no",
+  "status": "not_checked",
+  "evidence": "",
+  "note": "pue has no permission-bypass mode."
+ },
+ "GOV-047": {
+  "applies": "no",
+  "status": "not_checked",
+  "evidence": "",
+  "note": "No external side-effecting tools exist in pue."
+ },
+ "GOV-048": {
+  "applies": "no",
+  "status": "not_checked",
+  "evidence": "",
+  "note": "No irreversible external actions exist in pue."
+ },
+ "GOV-049": {
+  "applies": "no",
+  "status": "not_checked",
+  "evidence": "",
+  "note": "No dynamic autonomy-trust scaling in pue."
+ },
+ "GOV-050": {
+  "applies": "no",
+  "status": "not_checked",
+  "evidence": "",
+  "note": "No dynamic autonomy-trust scaling in pue."
+ },
+ "GOV-051": {
+  "applies": "no",
+  "status": "not_checked",
+  "evidence": "",
+  "note": "No dynamic autonomy-trust store in pue."
+ },
+ "GOV-052": {
+  "applies": "no",
+  "status": "not_checked",
+  "evidence": "",
+  "note": "No dynamic autonomy-trust scaling in pue."
+ },
+ "GOV-053": {
+  "applies": "yes",
+  "status": "pass",
+  "evidence": "main.js:955-967 & src/store.js (API keys stay in main process, redacted from renderer; allowedRootEntries scoped to active workspace)",
+  "note": ""
+ },
+ "GOV-054": {
+  "applies": "yes",
+  "status": "pass",
+  "evidence": "Human candidate speaks every answer and approves every Failure Journal promotion; model never acts autonomously externally.",
+  "note": ""
+ },
+ "GOV-055": {
+  "applies": "later",
+  "status": "not_checked",
+  "evidence": "",
+  "note": "Dissection drawer shows lesson guidance & round source before human Accept/Promote, but does not enforce a policy-version field."
+ },
+ "GOV-056": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "GOV-057": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "GOV-058": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "GOV-059": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "GOV-060": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "GOV-061": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "GOV-062": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "GOV-063": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "GOV-064": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "GOV-065": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "GOV-066": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "GOV-067": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "GOV-068": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "GOV-069": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "GOV-070": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "GOV-071": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "GOV-072": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "GOV-073": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "GOV-074": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "GOV-075": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "GOV-076": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "GOV-077": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "GOV-078": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "GOV-079": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "GOV-080": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "GOV-081": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "GOV-082": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "GOV-083": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "GOV-084": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "GOV-085": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "GOV-086": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "GOV-087": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "GOV-088": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "GOV-089": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "GOV-090": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "GOV-091": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "GOV-092": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "GOV-093": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "GOV-094": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "GOV-095": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "GOV-096": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "GOV-097": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "GOV-098": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "GOV-099": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "GOV-100": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "GOV-101": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "GOV-102": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "GOV-103": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "GOV-104": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "GOV-105": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "GOV-106": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "GOV-107": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "GOV-108": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "GOV-109": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "GOV-110": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "GOV-111": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "GOV-112": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "GOV-113": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "GOV-114": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "GOV-115": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "GOV-116": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "GOV-117": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "GOV-118": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "GOV-119": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "GOV-120": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "GOV-121": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "GOV-122": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "GOV-123": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "GOV-124": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "GOV-125": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "GOV-126": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "GOV-127": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "GOV-128": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "GOV-129": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "GOV-130": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "GOV-131": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "GOV-132": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "GOV-133": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "GOV-134": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "GOV-135": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "GOV-136": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "GOV-137": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "GOV-138": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "GOV-139": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "GOV-140": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "GOV-141": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "GOV-142": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "GOV-143": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "GOV-144": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "GOV-145": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "GOV-146": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "GOV-147": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "GOV-148": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "GOV-149": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "GOV-150": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "GOV-151": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "GOV-152": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "GOV-153": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "GOV-154": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "GOV-155": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "GOV-156": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "GOV-157": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "GOV-158": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "GOV-159": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "GOV-160": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "GOV-161": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "GOV-162": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "GOV-163": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "GOV-164": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "GOV-165": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "GOV-166": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "GOV-167": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "GOV-168": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "GOV-169": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "GOV-170": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "GOV-171": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "GOV-172": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "GOV-173": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "GOV-174": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "GOV-175": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "GOV-176": {
+  "applies": "later",
+  "status": "not_checked",
+  "evidence": "",
+  "note": "Single local desktop user approves lessons via IPC click; no multi-user reviewer identifier required."
+ },
+ "GOV-177": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "GOV-178": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "GOV-179": {
+  "applies": "no",
+  "status": "not_checked",
+  "evidence": "",
+  "note": "No runtime hypothesis test that mutates outside systems."
+ },
+ "GOV-180": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "GOV-181": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "GOV-182": {
+  "applies": "yes",
+  "status": "pass",
+  "evidence": "src/repo-tools.js:284-294 (all tools are read-only; sensitive/out-of-root paths classified as hard deny first)",
+  "note": ""
+ },
+ "GOV-183": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "GOV-184": {
+  "applies": "later",
+  "status": "not_checked",
+  "evidence": "",
+  "note": "Single local desktop user is the sole reviewer; approval decisions persist in failure-journal.jsonl with timestamp."
+ },
+ "GOV-185": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "GOV-186": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "GOV-187": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "GOV-188": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "GOV-189": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "MEM-001": {
+  "applies": "yes",
+  "status": "pass",
+  "evidence": "src/workspace-store.js:1-145 (sharded workspaces/<id>.json + append-only rounds/<rndId>.jsonl outside model context)",
+  "note": ""
+ },
+ "MEM-002": {
+  "applies": "yes",
+  "status": "pass",
+  "evidence": "src/context-triage.js:190-191 (only admittedLessons / promotedLessons with status === accepted enter prompts)",
+  "note": ""
+ },
+ "MEM-003": {
+  "applies": "yes",
+  "status": "pass",
+  "evidence": "src/round-dissector.js & src/workspace-store.js (dissection lessons start as proposed and require explicit user approval); test/round-dissector.test.js",
+  "note": ""
+ },
+ "MEM-004": {
+  "applies": "yes",
+  "status": "pass",
+  "evidence": "src/run-policy.js:14 (workspace.aiRules overrides global aiRules), src/context-triage.js:244 (workspace files override unrelated global repos); test/ask-failures.test.js, test/context-triage.test.js",
+  "note": ""
+ },
+ "MEM-005": {
+  "applies": "yes",
+  "status": "pass",
+  "evidence": "src/repo-indexer.js:265 (Intl.Segmenter Thai + English sub-tokens) + 12-question Thai/English LMWN replay (5.66ms mean, top-3 hits on all logic queries)",
+  "note": ""
+ },
+ "MEM-006": {
+  "applies": "yes",
+  "status": "pass",
+  "evidence": "src/workspace-store.js & test/round-dissector.test.js (LLM-proposed lessons stay inactive until human IPC accept/promote)",
+  "note": ""
+ },
+ "MEM-007": {
+  "applies": "yes",
+  "status": "pass",
+  "evidence": "src/workspace-store.js & renderer/renderer.js (only human clicks in Dissection drawer promote lessons)",
+  "note": ""
+ },
+ "MEM-008": {
+  "applies": "yes",
+  "status": "pass",
+  "evidence": "src/workspace-store.js (dissection writes only failure-journal.jsonl, never mutates workspace.notes or workspace.aiRules)",
+  "note": ""
+ },
+ "MEM-009": {
+  "applies": "yes",
+  "status": "pass",
+  "evidence": "src/repo-indexer.js:330-420 (RRF combines BM25 + exact symbol match; never ranks by recency or usage count)",
+  "note": ""
+ },
+ "MEM-010": {
+  "applies": "yes",
+  "status": "pass",
+  "evidence": "src/repo-indexer.js:310-325 (chunks carry sourceId, sourceLabel, sourceKind, relPath, startLine, endLine)",
+  "note": ""
+ },
+ "MEM-011": {
+  "applies": "yes",
+  "status": "pass",
+  "evidence": "src/repo-indexer.js:295-330 (line-aware 900-char chunks with 150-char overlap and heading tracking); test/repo-indexer-chunks.test.js",
+  "note": ""
+ },
+ "MEM-012": {
+  "applies": "yes",
+  "status": "pass",
+  "evidence": "src/repo-tools.js:355-375 (access denied errors returned explicitly as isError=true tool_error); test/repo-tools.test.js",
+  "note": ""
+ },
+ "MEM-013": {
+  "applies": "later",
+  "status": "not_checked",
+  "evidence": "",
+  "note": "profile-store checks repo fileMtimes/headSha on refresh (src/repo-indexer.js:560); workspace-store stores mtimeMs but does not auto-reindex on file watch yet — acceptable for single 20-min call."
+ },
+ "MEM-014": {
+  "applies": "yes",
+  "status": "pass",
+  "evidence": "src/workspace-store.js (append-only failure-journal.jsonl keeps raw L0 facts immutable); test/round-dissector.test.js",
+  "note": ""
+ },
+ "MEM-015": {
+  "applies": "no",
+  "status": "not_checked",
+  "evidence": "",
+  "note": "Single-writer desktop Electron process; no multi-worker checkpoint conflict resolution needed."
+ },
+ "MEM-016": {
+  "applies": "no",
+  "status": "not_checked",
+  "evidence": "",
+  "note": "No external side-effect tools; read-only copilot only."
+ },
+ "MEM-017": {
+  "applies": "yes",
+  "status": "pass",
+  "evidence": "src/workspace-store.js & src/round-dissector.js (failure-journal.jsonl separates L0 facts, L1 proposed lessons, and accepted/superseded status); test/round-dissector.test.js",
+  "note": ""
+ },
+ "MEM-018": {
+  "applies": "yes",
+  "status": "pass",
+  "evidence": "src/workspace-store.js (appendRoundEvent rolls back leafId on disk write error; no separate out-of-sync search index); test/workspace-store.test.js",
+  "note": ""
+ },
+ "MEM-019": {
+  "applies": "later",
+  "status": "not_checked",
+  "evidence": "",
+  "note": "Lessons are human-approved per workspace or global, but automated narrow/broad scope test suite for lessons is not built yet."
+ },
+ "MEM-020": {
+  "applies": "yes",
+  "status": "pass",
+  "evidence": "src/workspace-store.js & src/profile-store.js (chunks persist sourceId, sourceLabel, relPath, startLine, endLine, mtimeMs; allowedRoots re-canonicalized via realpathSync on each run)",
+  "note": ""
+ },
+ "MEM-021": {
+  "applies": "yes",
+  "status": "pass",
+  "evidence": "src/workspace-store.js & renderer/renderer.js (proposed Failure Journal lessons appear in Dissection review drawer only, excluded from active prompts until approved)",
+  "note": ""
+ },
+ "MEM-022": {
+  "applies": "yes",
+  "status": "pass",
+  "evidence": "test/ask-failures.test.js:101 & test/context-triage.test.js:284 (workspace aiRules & workspace files override stale global CJ rules/repos)",
+  "note": ""
+ },
+ "MEM-023": {
+  "applies": "yes",
+  "status": "pass",
+  "evidence": "src/workspace-store.js (append-only JSONL round ledger with rollback on disk write failure); test/workspace-store.test.js",
+  "note": ""
+ },
+ "MEM-024": {
+  "applies": "yes",
+  "status": "pass",
+  "evidence": "src/workspace-store.js & src/context-triage.js:190 (raw traces in rounds/*.jsonl, proposed lessons inert, only accepted lessons enter P0)",
+  "note": ""
+ },
+ "MEM-025": {
+  "applies": "yes",
+  "status": "pass",
+  "evidence": "src/context-triage.js:190 (only accepted lessons enter P0 as advisory coaching bullets; never hard code rules)",
+  "note": ""
+ },
+ "MEM-026": {
+  "applies": "later",
+  "status": "not_checked",
+  "evidence": "",
+  "note": "Lessons link back to source roundId, but promotion currently requires single human approval rather than automated multi-case threshold."
+ },
+ "MEM-027": {
+  "applies": "yes",
+  "status": "pass",
+  "evidence": "src/context-triage.js:190 & 230-260 (hard filters status===accepted, isolates per workspaceId, caps lessons at 800 chars and chunks at topK)",
+  "note": ""
+ },
+ "MEM-028": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "MEM-029": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "MEM-030": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "MEM-031": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "MEM-032": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "MEM-033": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "MEM-034": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "MEM-035": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "MEM-036": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "MEM-037": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "MEM-038": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "MEM-039": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "MEM-040": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "MEM-041": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "MEM-042": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "MEM-043": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "MEM-044": {
+  "applies": "yes",
+  "status": "pass",
+  "evidence": "Task 5 replay measured triage latency (5.66ms mean), top-3 source hit rate, 0 CJ leaks, and live gpt-4.1 TTFB (0.73-1.30s) together",
+  "note": ""
+ },
+ "MEM-045": {
+  "applies": "yes",
+  "status": "pass",
+  "evidence": "src/prompts.js:21-25 (Question-First + never fabricate personal/repo metrics; state honestly or answer conceptually)",
+  "note": ""
+ },
+ "MEM-046": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "MEM-047": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "MEM-048": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "MEM-049": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "MEM-050": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "MEM-051": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "MEM-052": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "MEM-053": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "MEM-054": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "MEM-055": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "MEM-056": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "MEM-057": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "MEM-058": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "MEM-059": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "MEM-060": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "MEM-061": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "MEM-062": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "MEM-063": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "MEM-064": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "MEM-065": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "MEM-066": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "MEM-067": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "MEM-068": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "MEM-069": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "MEM-070": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "MEM-071": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "MEM-072": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "MEM-073": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "MEM-074": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "MEM-075": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "MEM-076": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "MEM-077": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "MEM-078": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "MEM-079": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "MEM-080": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "MEM-081": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "MEM-082": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "MEM-083": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "MEM-084": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "MEM-085": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "MEM-086": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "MEM-087": {
+  "applies": "yes",
+  "status": "pass",
+  "evidence": "src/repo-indexer.js:365-385 (minMatchedTerms relevance gate drops 1-word noise on off-repo questions; 0 chunks injected on 2 OFF-repo replay queries); test/context-triage.test.js",
+  "note": ""
+ },
+ "MEM-088": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "MEM-089": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "MEM-090": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "MEM-091": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "MEM-092": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "MEM-093": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "MEM-094": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "MEM-095": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "MEM-096": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "MEM-097": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "MEM-098": {
+  "applies": "no",
+  "status": "not_checked",
+  "evidence": "",
+  "note": "Live interview copilot answers questions immediately without blocking consequential write operations for multi-turn clarification."
+ },
+ "MEM-099": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "PER-001": {
+  "applies": "yes",
+  "status": "pass",
+  "evidence": "src/llm.js:1410-1435 (round-0 tool schema fallback, 429/404 handling, giveUpTimer); test/llm-tool-loop.test.js, test/empty-answers-r3.test.js",
+  "note": ""
+ },
+ "PER-002": {
+  "applies": "yes",
+  "status": "pass",
+  "evidence": "src/context-triage.js:230-260 (code-enforced workspace-first isolation & omitting unrelated prof.repos cards), src/run-policy.js:14 (resolveEffectiveAiRules); test/context-triage.test.js",
+  "note": ""
+ },
+ "PER-003": {
+  "applies": "yes",
+  "status": "pass",
+  "evidence": "src/context-triage.js:178-215 & src/prompts.js:16-30 (static system prompt, grounding rules, workspace notes/brief always in P0)",
+  "note": ""
+ },
+ "PER-004": {
+  "applies": "yes",
+  "status": "pass",
+  "evidence": "src/context-triage.js:270-292 (bounded P1 chunks in user turn, Deep Path read_file available on typed ask)",
+  "note": ""
+ },
+ "PER-005": {
+  "applies": "yes",
+  "status": "pass",
+  "evidence": "src/context-triage.js:38-67 (transformContext preserves interviewer pushbacks verbatim), src/llm.js:976 (tool errors kept in loop messages)",
+  "note": ""
+ },
+ "PER-006": {
+  "applies": "yes",
+  "status": "pass",
+  "evidence": "src/context-triage.js:38-67 (transformContext preserves pushbacks verbatim & writes durable compaction entry); test/context-triage.test.js",
+  "note": ""
+ },
+ "PER-007": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "PER-008": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "PER-009": {
+  "applies": "yes",
+  "status": "pass",
+  "evidence": "src/context-triage.js:230-275 & src/repo-indexer.js:330-390 (explicit RRF selection + minMatchedTerms gate); test/context-triage.test.js",
+  "note": ""
+ },
+ "PER-010": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "PER-011": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "PER-012": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "PER-013": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "PER-014": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "PER-015": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "PER-016": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "PER-017": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "PER-018": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "PER-019": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "PER-020": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "PER-021": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "PER-022": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "PER-023": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "PER-024": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "PER-025": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "PER-026": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "PER-027": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "PER-028": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "PER-029": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "PER-030": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "PER-031": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "PER-032": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "PER-033": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "PER-034": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "PER-035": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "PER-036": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "PER-037": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "PER-038": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "PER-039": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "PER-040": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "PER-041": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "PER-042": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "PER-043": {
+  "applies": "yes",
+  "status": "pass",
+  "evidence": "src/repo-indexer.js:160-245 (extractHtmlText strips CSS/JS while preserving visible text + embedded JSON payloads); test/repo-indexer-chunks.test.js",
+  "note": ""
+ },
+ "PER-044": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "PER-045": {
+  "applies": "yes",
+  "status": "pass",
+  "evidence": "src/run-policy.js:7 & main.js:970-1025 (live voice omits multi-round tool discovery; typed ask enables deep loop)",
+  "note": ""
+ },
+ "PER-046": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "PER-047": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "PER-048": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "PER-049": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "PER-050": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "PER-051": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "PER-052": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "PER-053": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "PER-054": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "PER-055": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "PER-056": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "PER-057": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "PER-058": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "PER-059": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "PER-060": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "PER-061": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "PER-062": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "PER-063": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "PER-064": {
+  "applies": "yes",
+  "status": "pass",
+  "evidence": "src/context-triage.js:178-295 (keeps compact P0 notes/prepBrief summary alongside full source chunks in ws.files)",
+  "note": ""
+ },
+ "PER-065": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "PER-066": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "PER-067": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "PER-068": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "PER-069": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "PER-070": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "PER-071": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "REA-001": {
+  "applies": "yes",
+  "status": "pass",
+  "evidence": "src/prep-brief.js:wrapUntrustedChunk + src/repo-indexer.js + src/workspace-store.js (stamps mtimeMs as updated=\"YYYY-MM-DD\" in <untrusted_context>); test/prep-brief.test.js",
+  "note": ""
+ },
+ "REA-002": {
+  "applies": "yes",
+  "status": "pass",
+  "evidence": "main.js:978-1085 (pue writes its own perception_trace, tool_call, tool_result, qa_turn records; never relies on hidden provider reasoning)",
+  "note": ""
+ },
+ "REA-003": {
+  "applies": "yes",
+  "status": "pass",
+  "evidence": "src/llm.js & src/workspace-store.js (model prose never certifies tool outputs, lessons, or schema validity)",
+  "note": ""
+ },
+ "REA-004": {
+  "applies": "yes",
+  "status": "pass",
+  "evidence": "src/repo-tools.js:343-370 (per-run normalizeCallKey deduplicates repeated equivalent tool calls); test/repo-tools.test.js",
+  "note": ""
+ },
+ "REA-005": {
+  "applies": "yes",
+  "status": "pass",
+  "evidence": "Measured Arm A (RAG-only) vs Arm B (Pi-Hybrid tools) live on gemini-3.8-flash across 10 LMWN scenarios (proving RAG-only hallucinated seed=42/2000 draws while Pi-Hybrid verified 10,000 draws, tests/conftest.py, and validity.py meat tags)",
+  "note": ""
+ },
+ "REA-006": {
+  "applies": "yes",
+  "status": "pass",
+  "evidence": "main.js:978 & 1077 (qa_turn records citedSources alongside perception_trace and tool_call/tool_result in round JSONL)",
+  "note": ""
+ },
+ "REA-007": {
+  "applies": "yes",
+  "status": "pass",
+  "evidence": "src/llm.js:1383-1409 & src/repo-tools.js:355 (stops at maxToolRounds=4, 35s wall timeout, or dedup notice)",
+  "note": ""
+ },
+ "REA-008": {
+  "applies": "yes",
+  "status": "pass",
+  "evidence": "main.js:1036 & src/llm.js:1383 (maxToolRounds=4 hard cap); test/llm-tool-loop.test.js",
+  "note": ""
+ },
+ "REA-009": {
+  "applies": "yes",
+  "status": "pass",
+  "evidence": "src/llm.js (roundRecords accumulates structured tool calls & Level-1 cleared tool results across rounds)",
+  "note": ""
+ },
+ "REA-010": {
+  "applies": "yes",
+  "status": "pass",
+  "evidence": "src/llm.js:settleAnswer & src/repo-tools.js (stream settlement and tool validation check concrete stop reasons, refusal filters, and disk reads)",
+  "note": ""
+ },
+ "REA-011": {
+  "applies": "no",
+  "status": "not_checked",
+  "evidence": "",
+  "note": "pue runtime does not parse numeric confidence scores from LLM prose."
+ },
+ "REA-012": {
+  "applies": "no",
+  "status": "not_checked",
+  "evidence": "",
+  "note": "Single-path copilot; no parallel reasoning branches in runtime."
+ },
+ "REA-013": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "REA-014": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "REA-015": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "REA-016": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "REA-017": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "REA-018": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "REA-019": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "REA-020": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "REA-021": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "REA-022": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "REA-023": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "REA-024": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "REA-025": {
+  "applies": "yes",
+  "status": "pass",
+  "evidence": "src/run-policy.js:7 (answerThis/say/assist stay single-stream without multi-step tool loop); test/ask-failures.test.js",
+  "note": ""
+ },
+ "REA-026": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "REA-027": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "REA-028": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "REA-029": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "REA-030": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "REA-031": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "REA-032": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "REA-033": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "REA-034": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "REA-035": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "REA-036": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "REA-037": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "REA-038": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "REA-039": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "REA-040": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "REA-041": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "REA-042": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "REA-043": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "REA-044": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "REA-045": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "REA-046": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "REA-047": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "REA-048": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "REA-049": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "REA-050": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "REA-051": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "REA-052": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "REA-053": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "REA-054": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "REA-055": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "REA-056": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "REA-057": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "REA-058": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "REA-059": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "REA-060": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "REA-061": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "REA-062": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "REA-063": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "REA-064": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "REF-001": {
+  "applies": "yes",
+  "status": "pass",
+  "evidence": "Every architecture change in this milestone backed by focused unit tests + 12-query local replay + live gemini-3.8-flash A/B simulation.",
+  "note": ""
+ },
+ "REF-002": {
+  "applies": "no",
+  "status": "not_checked",
+  "evidence": "",
+  "note": "Post-round Dissector runs once offline after a round ends; no iterative online critic-generator revision loop."
+ },
+ "REF-003": {
+  "applies": "no",
+  "status": "not_checked",
+  "evidence": "",
+  "note": "Dissector produces structured Q&A review + proposed lessons rather than accept/revise/stop critic verdicts."
+ },
+ "REF-004": {
+  "applies": "no",
+  "status": "not_checked",
+  "evidence": "",
+  "note": "No iterative online review-revision loop."
+ },
+ "REF-005": {
+  "applies": "no",
+  "status": "not_checked",
+  "evidence": "",
+  "note": "No iterative online review-revision loop."
+ },
+ "REF-006": {
+  "applies": "no",
+  "status": "not_checked",
+  "evidence": "",
+  "note": "No iterative online review-revision loop."
+ },
+ "REF-007": {
+  "applies": "no",
+  "status": "not_checked",
+  "evidence": "",
+  "note": "No iterative online review-revision loop."
+ },
+ "REF-008": {
+  "applies": "no",
+  "status": "not_checked",
+  "evidence": "",
+  "note": "No iterative online review-revision loop."
+ },
+ "REF-009": {
+  "applies": "later",
+  "status": "not_checked",
+  "evidence": "",
+  "note": "Applicable if pue adds automated cross-round eval dataset versioning or offline lesson pruning."
+ },
+ "REF-010": {
+  "applies": "later",
+  "status": "not_checked",
+  "evidence": "",
+  "note": "Applicable if pue adds automated cross-round eval dataset versioning or offline lesson pruning."
+ },
+ "REF-011": {
+  "applies": "yes",
+  "status": "pass",
+  "evidence": "src/prep-brief.js, src/round-dissector.js, src/settings-store-core.js (parsed/validated before atomic 0600 persist)",
+  "note": ""
+ },
+ "REF-012": {
+  "applies": "later",
+  "status": "not_checked",
+  "evidence": "",
+  "note": "Applicable if pue adds automated cross-round eval dataset versioning or offline lesson pruning."
+ },
+ "REF-013": {
+  "applies": "no",
+  "status": "not_checked",
+  "evidence": "",
+  "note": "No automatic code-repair loop in pue."
+ },
+ "REF-014": {
+  "applies": "no",
+  "status": "not_checked",
+  "evidence": "",
+  "note": "No automatic code-repair loop in pue."
+ },
+ "REF-015": {
+  "applies": "no",
+  "status": "not_checked",
+  "evidence": "",
+  "note": "No automatic code-repair loop in pue."
+ },
+ "REF-016": {
+  "applies": "no",
+  "status": "not_checked",
+  "evidence": "",
+  "note": "No automatic code-repair loop in pue."
+ },
+ "REF-017": {
+  "applies": "no",
+  "status": "not_checked",
+  "evidence": "",
+  "note": "No automatic code-repair loop in pue."
+ },
+ "REF-018": {
+  "applies": "no",
+  "status": "not_checked",
+  "evidence": "",
+  "note": "No automatic code-repair loop in pue."
+ },
+ "REF-019": {
+  "applies": "no",
+  "status": "not_checked",
+  "evidence": "",
+  "note": "No automatic code-repair loop in pue."
+ },
+ "REF-020": {
+  "applies": "no",
+  "status": "not_checked",
+  "evidence": "",
+  "note": "No automated capability traffic-admission gate."
+ },
+ "REF-021": {
+  "applies": "no",
+  "status": "not_checked",
+  "evidence": "",
+  "note": "No automated capability coexistence gate."
+ },
+ "REF-022": {
+  "applies": "yes",
+  "status": "pass",
+  "evidence": "src/workspace-store.js (new Failure Journal lessons start status=proposed with zero active prompt traffic); test/round-dissector.test.js",
+  "note": ""
+ },
+ "REF-023": {
+  "applies": "no",
+  "status": "not_checked",
+  "evidence": "",
+  "note": "No automated trial traffic routing for candidate lessons."
+ },
+ "REF-024": {
+  "applies": "yes",
+  "status": "pass",
+  "evidence": "src/workspace-store.js (dissector LLM cannot admit its own lessons; requires explicit human IPC approval)",
+  "note": ""
+ },
+ "REF-025": {
+  "applies": "later",
+  "status": "not_checked",
+  "evidence": "",
+  "note": "Applicable if pue adds automated cross-round eval dataset versioning or offline lesson pruning."
+ },
+ "REF-026": {
+  "applies": "yes",
+  "status": "pass",
+  "evidence": "src/workspace-store.js (every trace-derived lesson passes proposed -> human accepted/promoted gate before entering P0)",
+  "note": ""
+ },
+ "REF-027": {
+  "applies": "no",
+  "status": "not_checked",
+  "evidence": "",
+  "note": "No automated artifact recovery loop."
+ },
+ "REF-028": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "REF-029": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "REF-030": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "REF-031": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "REF-032": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "REF-033": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "REF-034": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "REF-035": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "REF-036": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "REF-037": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "REF-038": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "REF-039": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "REF-040": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "REF-041": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "REF-042": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "REF-043": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "REF-044": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "REF-045": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "REF-046": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "REF-047": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "REF-048": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "REF-049": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "REF-050": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "REF-051": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "REF-052": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "REF-053": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "REF-054": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "REF-055": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "REF-056": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "REF-057": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "REF-058": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "REF-059": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "REF-060": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "REF-061": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "REF-062": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "REF-063": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "REF-064": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "REF-065": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "REF-066": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "REF-067": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "REF-068": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "REF-069": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "REF-070": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "REF-071": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "REF-072": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "REF-073": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "REF-074": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "REF-075": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "REF-076": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "REF-077": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "REF-078": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "REF-079": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "REF-080": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "REF-081": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "REF-082": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "REF-083": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "REF-084": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "REF-085": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "REF-086": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "REF-087": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "REF-088": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "REF-089": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "REF-090": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "REF-091": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "REF-092": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "REF-093": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "REF-094": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "REF-095": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "REF-096": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "REF-097": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "REF-098": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "REF-099": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "RUN-001": {
+  "applies": "yes",
+  "status": "pass",
+  "evidence": "src/run-policy.js:7 (latency/loop), src/prompts.js:21 (hallucination/Question-First), src/context-triage.js:230 (drift/isolation), src/repo-tools.js:343 (dedup)",
+  "note": ""
+ },
+ "RUN-002": {
+  "applies": "yes",
+  "status": "pass",
+  "evidence": "main.js:978-989 (perception_trace, compaction), main.js:1039-1064 (tool_call, tool_result), main.js:1077 (qa_turn in per-round JSONL)",
+  "note": ""
+ },
+ "RUN-003": {
+  "applies": "yes",
+  "status": "pass",
+  "evidence": "src/llm.js:1383-1409 (maxToolRounds=4, deepTimeoutMs=35000); test/llm-tool-loop.test.js",
+  "note": ""
+ },
+ "RUN-004": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "RUN-005": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "RUN-006": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "RUN-007": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "RUN-008": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "RUN-009": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "RUN-010": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "RUN-011": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "RUN-012": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "RUN-013": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "RUN-014": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "RUN-015": {
+  "applies": "yes",
+  "status": "pass",
+  "evidence": "src/context-triage.js:178-295 (static systemPrompt byte-identical across 12 replay turns), src/llm.js:587 (Anthropic ephemeral cache_control); test/ask-failures.test.js, test/context-triage.test.js",
+  "note": ""
+ },
+ "RUN-016": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ },
+ "RUN-017": {
+  "applies": "unknown",
+  "status": "not_checked",
+  "evidence": "",
+  "note": ""
+ }
+}

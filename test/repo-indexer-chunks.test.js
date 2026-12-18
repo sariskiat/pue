@@ -5,7 +5,7 @@ const os = require('node:os');
 const path = require('node:path');
 const Module = require('node:module');
 
-const { extractDocumentText, chunkText, scoreChunks } = require('../src/repo-indexer');
+const { extractDocumentText, chunkText, scoreChunks, tokenizeTerms, indexRepository } = require('../src/repo-indexer');
 
 test('extractDocumentText decodes UTF-8 and UTF-16 BOM text formats cleanly', async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pue-idx-doc-'));
@@ -142,4 +142,73 @@ test('scoreChunks fuses BM25 + exact symbol matches via RRF and enforces maxPerS
   const byTopic = scoreChunks('distributed queue retry backoff', all, { topK: 5, maxPerSource: 2 });
   const queueHits = byTopic.filter((c) => c.sourceId === 'repo_1' && c.relPath === 'src/queue.js');
   assert.equal(queueHits.length, 2, 'maxPerSource=2 caps chunks per file');
+});
+
+test('tokenizeTerms and scoreChunks match Thai-only and mixed Thai-English queries via Intl.Segmenter', () => {
+  const thaiTokens = tokenizeTerms('ทำไมหมวดหมู่ถึงใช้ค่าแย่ที่สุดและเชื่อถือได้แค่ไหน');
+  assert.ok(thaiTokens.some((t) => /[\u0E00-\u0E7F]{2,}/.test(t)), `expected Thai tokens, got: ${JSON.stringify(thaiTokens)}`);
+
+  const chunks = [
+    ...chunkText('ระบบจัดหมวดหมู่ร้านอาหารใช้วิธีคิดคะแนนชั้นวางแย่ที่สุดเพื่อกันลูกค้าหาอาหารไม่เจอ', {
+      sourceId: 'doc_th_1',
+      sourceLabel: 'prep.md',
+      sourceKind: 'jd'
+    }),
+    ...chunkText('แผนการทดสอบหน่วยความจำและการสำรองข้อมูลฐานข้อมูลแบบกระจาย', {
+      sourceId: 'doc_th_2',
+      sourceLabel: 'other.md',
+      sourceKind: 'jd'
+    })
+  ];
+  const hits = scoreChunks('ทำไมจัดหมวดหมู่ถึงใช้คะแนนชั้นวางแย่ที่สุด', chunks, { topK: 2 });
+  assert.equal(hits.length, 1);
+  assert.equal(hits[0].sourceId, 'doc_th_1');
+});
+
+test('extractDocumentText strips HTML styles/scripts while extracting visible text and embedded JSON data', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pue-idx-html-'));
+  try {
+    const htmlPath = path.join(dir, 'prep.html');
+    fs.writeFileSync(
+      htmlPath,
+      [
+        '<!doctype html><html><head><style>.hero { color: red; background: #000; }</style></head>',
+        '<body><h1>Wednesday Call Prep</h1><p>Menu enrichment case study &amp; rubric.</p>',
+        '<script>',
+        'const esc = s => s;',
+        'const D = {"1": {"title": "The ruler", "how": ["Costly item rate = costly items / all items.", "Worst shelf across 10 categories."]}};',
+        'const A = [{"part": "Part 1", "say": "Safety first on costly item rate 0.043."}];',
+        'function render() { document.body.innerHTML = esc(D["1"].title); }',
+        '</script></body></html>'
+      ].join('\n'),
+      'utf8'
+    );
+    const res = await extractDocumentText(htmlPath);
+    assert.match(res.text, /Wednesday Call Prep/);
+    assert.match(res.text, /Menu enrichment case study & rubric/);
+    assert.match(res.text, /Costly item rate = costly items \/ all items/);
+    assert.match(res.text, /Worst shelf across 10 categories/);
+    assert.match(res.text, /Safety first on costly item rate 0\.043/);
+    assert.doesNotMatch(res.text, /background:\s*#000/);
+    assert.doesNotMatch(res.text, /document\.body\.innerHTML/);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('indexRepository skips runs/ artifact folders and .jsonl log files', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pue-idx-runs-'));
+  try {
+    fs.mkdirSync(path.join(dir, 'src'), { recursive: true });
+    fs.mkdirSync(path.join(dir, 'runs', 'run_001'), { recursive: true });
+    fs.writeFileSync(path.join(dir, 'src', 'eval.py'), 'def compute_costly_rate(rows):\n    return 0.0\n', 'utf8');
+    fs.writeFileSync(path.join(dir, 'runs', 'run_001', 'metrics.json'), '{"score": 0.99}\n', 'utf8');
+    fs.writeFileSync(path.join(dir, 'trace.jsonl'), '{"event": "noisy"}\n', 'utf8');
+
+    const indexed = await indexRepository(dir);
+    assert.equal(indexed.fileCount, 1);
+    assert.deepEqual(Object.keys(indexed.fileMtimes), ['src/eval.py']);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
 });
